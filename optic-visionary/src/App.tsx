@@ -27,6 +27,9 @@ import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
 
+const routerBasename =
+  import.meta.env.BASE_URL.replace(/\/$/, "") || undefined;
+
 const App = () => {
   const [introComplete, setIntroComplete] = useState(false);
 
@@ -36,7 +39,7 @@ const App = () => {
         <TooltipProvider>
           <Toaster />
           <Sonner />
-          <BrowserRouter>
+          <BrowserRouter basename={routerBasename}>
             <LanguageProvider>
               <ScrollToTop />
               {!introComplete && (
