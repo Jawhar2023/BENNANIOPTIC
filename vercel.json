@@ -1,0 +1,7 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "installCommand": "cd optic-visionary && npm ci",
+  "buildCommand": "cd optic-visionary && npm run build",
+  "outputDirectory": "optic-visionary/dist",
+  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+}
