@@ -20,9 +20,18 @@ import {
   Mail,
   MapPin,
   Package,
-  FileSpreadsheet,
   FileDown,
+  Layers,
+  Sparkles,
+  FileText,
+  Warehouse,
+  User as UserIcon,
+  Receipt,
+  ShoppingBag,
+  StickyNote,
+  Save,
 } from "lucide-react";
+import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import {
   Area,
@@ -51,6 +60,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import {
   Select,
   SelectContent,
@@ -66,11 +76,21 @@ import {
   deleteBooking,
   deleteManualCustomer,
   deleteOpticProduct,
+  getCustomerProfileForDerivedKey,
+  getCustomerProfileForManual,
   syncShopCatalogToAdminOptics,
   updateBookingStatus,
+  updateManualCustomer,
   updateOpticProduct,
+  addCustomShopCategory,
+  deleteCustomShopCategory,
+  getCustomShopCategories,
+  listAllShopCategorySlugs,
+  effectiveShopCategorySlug,
+  BUILTIN_SHOP_CATEGORY_SLUGS,
   type BookingStatus,
   type CheckoutBooking,
+  type CustomerProfile,
   type OpticProduct,
 } from "@/lib/spectroAdminStorage";
 import { SHOP_CATALOG } from "@/data/shopCatalog";
@@ -83,21 +103,32 @@ import {
 } from "@/lib/spectroAdminAnalytics";
 import { cn } from "@/lib/utils";
 import {
-  downloadBookingTemplateExcel,
   downloadBookingsExportExcel,
 } from "@/lib/bookingExcelExport";
 import { processProductPhoto, type ProductImageVariant } from "@/lib/imagePipeline";
+import { translateShopCategoryLabelsFromSlug } from "@/lib/aiCategoryLabels";
+import { InvoiceFactureSection } from "@/components/admin/InvoiceFactureSection";
+import { StockOverviewWidget } from "@/components/admin/StockOverviewWidget";
 
-type TabId = "overview" | "optic" | "bookings" | "customers" | "analytics";
+type TabId = "overview" | "categories" | "optic" | "stock" | "bookings" | "customers" | "analytics" | "facture";
+
+function shopSlugToStockCategory(slug: string): "eyeglasses" | "sunglasses" | "lenses" {
+  if (slug === "sunglasses") return "sunglasses";
+  if (slug === "lenses") return "lenses";
+  return "eyeglasses";
+}
 
 type Lang = "fr" | "en" | "ar";
 
 const TAB_LABELS: Record<TabId, Record<Lang, string>> = {
   overview: { fr: "Vue d'ensemble", en: "Overview", ar: "نظرة عامة" },
+  categories: { fr: "Rayons", en: "Categories", ar: "الأقسام" },
   optic: { fr: "Optique", en: "Optic", ar: "بصريات" },
+  stock: { fr: "Stock", en: "Stock", ar: "المخزون" },
   bookings: { fr: "Réservations", en: "Bookings", ar: "الحجوزات" },
   customers: { fr: "Clients", en: "Customers", ar: "العملاء" },
   analytics: { fr: "Analytique", en: "Analytics", ar: "التحليلات" },
+  facture: { fr: "Facture", en: "Invoice", ar: "فاتورة" },
 };
 
 const BACK_LINK: Record<Lang, string> = {
@@ -108,22 +139,25 @@ const BACK_LINK: Record<Lang, string> = {
 
 const sidebarItems: { id: TabId; icon: typeof LayoutDashboard; label: string }[] = [
   { id: "overview", icon: LayoutDashboard, label: "Overview" },
+  { id: "categories", icon: Layers, label: "Categories" },
   { id: "optic", icon: Eye, label: "Optic" },
+  { id: "stock", icon: Warehouse, label: "Stock" },
   { id: "bookings", icon: CalendarCheck, label: "Bookings" },
   { id: "customers", icon: Users, label: "Customers" },
   { id: "analytics", icon: BarChart3, label: "Analytics" },
+  { id: "facture", icon: FileText, label: "Facture" },
 ];
 
 /** DriveX-style tooltip: dark panel + cyan border */
 const chartTooltipStyle = {
   background: "#0f1419",
-  border: "1px solid rgba(0, 229, 255, 0.18)",
+  border: "1px solid rgba(228, 160, 152, 0.22)",
   borderRadius: "8px",
   color: "#f1f5f9",
   fontSize: "12px",
 } as const;
 
-const ACCENT_CYAN = "#00e5ff";
+const ACCENT_BRAND = "#E4A098";
 
 const statusColors: Record<BookingStatus, string> = {
   pending: "bg-amber-500/20 text-amber-400",
@@ -165,6 +199,17 @@ export function SpectroAdminDashboard() {
   const pending = bookings.filter((b) => b.status === "pending").length;
   const monthlyChart = useMemo(() => getMonthlyBookingStats(bookings), [bookings]);
   const pieMix = useMemo(() => getProductMixForPie(bookings), [bookings]);
+  const stockOverviewProducts = useMemo(
+    () =>
+      optics.map((p) => ({
+        id: p.id,
+        name: p.name,
+        category: shopSlugToStockCategory(effectiveShopCategorySlug(p)),
+        stock: p.stock,
+        updatedAt: p.updatedAt,
+      })),
+    [optics],
+  );
   const recent = bookings.slice(0, 8);
 
   return (
@@ -174,12 +219,12 @@ export function SpectroAdminDashboard() {
         className="fixed bottom-0 left-0 top-0 z-40 flex flex-col border-r border-white/[0.06] bg-[#12151c]"
       >
         <div className="flex h-16 items-center gap-2 border-b border-white/[0.06] px-4">
-          <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-[#00e5ff]/10">
-            <Eye className="h-5 w-5 text-[#00e5ff]" strokeWidth={2.25} />
+          <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-[#E4A098]/10">
+            <Eye className="h-5 w-5 text-[#E4A098]" strokeWidth={2.25} />
           </div>
           {!collapsed && (
             <span className="font-display text-lg font-bold tracking-wide text-white">
-              SPECTRO <span className="text-[#00e5ff]">+</span>
+              BENNANI <span className="text-[#E4A098]">OPTIC</span>
             </span>
           )}
         </div>
@@ -192,7 +237,7 @@ export function SpectroAdminDashboard() {
               className={cn(
                 "flex w-full items-center gap-3 rounded-lg py-2.5 pl-3 pr-3 text-sm transition-colors",
                 activeTab === item.id
-                  ? "border-l-2 border-[#00e5ff] bg-[#00e5ff]/10 font-semibold text-[#00e5ff]"
+                  ? "border-l-2 border-[#E4A098] bg-[#E4A098]/10 font-semibold text-[#E4A098]"
                   : "border-l-2 border-transparent text-slate-400 hover:bg-white/[0.04] hover:text-slate-200",
               )}
             >
@@ -246,7 +291,7 @@ export function SpectroAdminDashboard() {
                   className={cn(
                     "rounded-full px-3 py-1.5 uppercase tracking-wide transition-all",
                     lang === l
-                      ? "bg-[#00e5ff] font-semibold text-[#0b0e14] shadow-[0_0_16px_rgba(0,229,255,0.35)]"
+                      ? "bg-[#E4A098] font-semibold text-[#0b0e14] shadow-[0_0_16px_rgba(228,160,152,0.35)]"
                       : "text-slate-500 hover:text-slate-300",
                   )}
                 >
@@ -256,7 +301,7 @@ export function SpectroAdminDashboard() {
             </div>
             <Link
               to="/"
-              className="text-sm text-slate-400 transition-colors hover:text-[#00e5ff]"
+              className="text-sm text-slate-400 transition-colors hover:text-[#E4A098]"
             >
               {BACK_LINK[lang]}
             </Link>
@@ -275,7 +320,20 @@ export function SpectroAdminDashboard() {
               recent={recent}
             />
           )}
+          {activeTab === "categories" && <CategoriesSection onChanged={refresh} lang={lang} />}
           {activeTab === "optic" && <OpticSection optics={optics} onChanged={refresh} />}
+          {activeTab === "stock" && (
+            <div className="mx-auto max-w-6xl">
+              <StockOverviewWidget
+                products={stockOverviewProducts}
+                onAdjustStock={(id, next) => {
+                  updateOpticProduct(id, { stock: Math.max(0, Math.floor(next)) });
+                  refresh();
+                }}
+                onRestock={() => setActiveTab("optic")}
+              />
+            </div>
+          )}
           {activeTab === "bookings" && (
             <BookingsSection bookings={bookings} onChanged={refresh} lang={lang} />
           )}
@@ -283,10 +341,12 @@ export function SpectroAdminDashboard() {
             <CustomersSection
               derived={derivedCustomers}
               manual={manualCustomers}
+              bookings={bookings}
               onChanged={refresh}
             />
           )}
           {activeTab === "analytics" && <AnalyticsSection bookings={bookings} />}
+          {activeTab === "facture" && <InvoiceFactureSection bookings={bookings} lang={lang} />}
         </div>
       </main>
     </div>
@@ -329,8 +389,8 @@ function OverviewSection({
             <AreaChart data={monthlyChart}>
               <defs>
                 <linearGradient id="colorRev" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor={ACCENT_CYAN} stopOpacity={0.4} />
-                  <stop offset="95%" stopColor={ACCENT_CYAN} stopOpacity={0} />
+                  <stop offset="5%" stopColor={ACCENT_BRAND} stopOpacity={0.4} />
+                  <stop offset="95%" stopColor={ACCENT_BRAND} stopOpacity={0} />
                 </linearGradient>
               </defs>
               <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
@@ -346,7 +406,7 @@ function OverviewSection({
                 type="monotone"
                 dataKey="revenue"
                 name="revenue"
-                stroke={ACCENT_CYAN}
+                stroke={ACCENT_BRAND}
                 fill="url(#colorRev)"
                 strokeWidth={2.5}
               />
@@ -411,7 +471,7 @@ function OverviewSection({
               <tbody>
                 {recent.map((b) => (
                   <tr key={b.id} className="border-b border-white/[0.04] transition-colors hover:bg-white/[0.03]">
-                    <td className="p-3 font-mono text-[#00e5ff]">{b.id}</td>
+                    <td className="p-3 font-mono text-[#E4A098]">{b.id}</td>
                     <td className="p-3 text-white">{b.customerName}</td>
                     <td className="p-3 text-slate-400">{b.phone}</td>
                     <td className="max-w-[200px] p-3 text-slate-400">
@@ -470,16 +530,237 @@ function StatCard({
   );
 }
 
+function CategoriesSection({ onChanged, lang }: { onChanged: () => void; lang: Lang }) {
+  const [rows, setRows] = useState(() => getCustomShopCategories());
+  const [slug, setSlug] = useState("");
+  const [labelFr, setLabelFr] = useState("");
+  const [labelEn, setLabelEn] = useState("");
+  const [labelAr, setLabelAr] = useState("");
+  const [aiLoading, setAiLoading] = useState(false);
+
+  useEffect(() => {
+    const sync = () => setRows(getCustomShopCategories());
+    window.addEventListener("spectro-admin-storage", sync);
+    return () => window.removeEventListener("spectro-admin-storage", sync);
+  }, []);
+
+  const errDup =
+    lang === "en"
+      ? "Invalid or duplicate slug (lowercase letters, numbers, hyphens only; cannot match a default category)."
+      : lang === "ar"
+        ? "معرّف غير صالح أو مكرر."
+        : "Slug invalide ou déjà utilisé (a-z, 0-9, tiret ; pas un rayon par défaut).";
+
+  const onAdd = (e: React.FormEvent) => {
+    e.preventDefault();
+    const added = addCustomShopCategory({
+      slug,
+      labelFr: labelFr.trim(),
+      labelEn: labelEn.trim() || labelFr.trim(),
+      labelAr: labelAr.trim() || labelFr.trim(),
+    });
+    if (!added) {
+      toast.error(errDup);
+      return;
+    }
+    toast.success(lang === "en" ? "Category added." : lang === "ar" ? "تمت إضافة القسم." : "Catégorie ajoutée.");
+    setSlug("");
+    setLabelFr("");
+    setLabelEn("");
+    setLabelAr("");
+    setRows(getCustomShopCategories());
+    onChanged();
+  };
+
+  const onAiLabels = async () => {
+    const s = slug.trim();
+    if (!s) {
+      toast.error(lang === "en" ? "Enter a slug first." : lang === "ar" ? "أدخل المعرّف أولاً." : "Saisissez d’abord un slug.");
+      return;
+    }
+    setAiLoading(true);
+    try {
+      const triplet = await translateShopCategoryLabelsFromSlug(s);
+      setLabelFr(triplet.labelFr);
+      setLabelEn(triplet.labelEn);
+      setLabelAr(triplet.labelAr);
+      toast.success(
+        lang === "en"
+          ? "Labels generated. Review then add the category."
+          : lang === "ar"
+            ? "تم إنشاء التسميات."
+            : "Libellés générés. Vérifiez puis ajoutez le rayon.",
+      );
+    } catch {
+      toast.error(
+        lang === "en"
+          ? "Translation failed. Try again or fill labels manually."
+          : lang === "ar"
+            ? "فشل الترجمة."
+            : "Échec de la traduction. Réessayez ou saisissez les libellés à la main.",
+      );
+    } finally {
+      setAiLoading(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="spectro-admin-card p-5">
+        <h3 className="spectro-admin-title">Rayons par défaut</h3>
+        <p className="spectro-admin-subtitle mb-3">
+          {lang === "en"
+            ? "These URLs are always available: eyeglasses, sunglasses, lenses, accessories."
+            : "URLs toujours disponibles : eyeglasses, sunglasses, lenses, accessories."}
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {BUILTIN_SHOP_CATEGORY_SLUGS.map((s) => (
+            <span
+              key={s}
+              className="rounded-full border border-white/10 bg-black/30 px-3 py-1 text-xs font-medium text-slate-300"
+            >
+              {s}
+            </span>
+          ))}
+        </div>
+      </div>
+
+      <div className="spectro-admin-card p-5">
+        <h3 className="spectro-admin-title">Ajouter un rayon (URL boutique)</h3>
+        <p className="spectro-admin-subtitle mb-4">
+          Ex. <code className="text-[#E4A098]">promo</code> → page{" "}
+          <code className="text-slate-400">/shop/promo</code>. Libellés affichés selon la langue du site. Le bouton{" "}
+          <Sparkles className="inline h-3.5 w-3.5 text-[#E4A098]" /> remplit FR / EN / AR à partir du slug (IA si clé
+          OpenAI configurée, sinon traduction automatique).
+        </p>
+        <form onSubmit={onAdd} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-1.5">
+            <Label className="text-slate-300">Slug (URL)</Label>
+            <div className="flex gap-2">
+              <Input
+                value={slug}
+                onChange={(e) => setSlug(e.target.value)}
+                placeholder="ex: promo"
+                required
+                className="min-w-0 flex-1 border-white/10 bg-[#0b0e14] text-white"
+              />
+              <Button
+                type="button"
+                variant="outline"
+                disabled={aiLoading || !slug.trim()}
+                onClick={onAiLabels}
+                className="shrink-0 border-[#E4A098]/40 bg-[#E4A098]/10 px-3 text-[#E4A098] hover:bg-[#E4A098]/20"
+                title={
+                  lang === "en"
+                    ? "AI: fill labels from slug"
+                    : lang === "ar"
+                      ? "ذكاء اصطناعي: تعبئة التسميات"
+                      : "IA : remplir les libellés depuis le slug"
+                }
+              >
+                {aiLoading ? (
+                  <span className="text-xs font-medium text-slate-300">…</span>
+                ) : (
+                  <Sparkles className="h-4 w-4" />
+                )}
+              </Button>
+            </div>
+          </div>
+          <div className="grid gap-1.5">
+            <Label className="text-slate-300">Libellé FR</Label>
+            <Input
+              value={labelFr}
+              onChange={(e) => setLabelFr(e.target.value)}
+              required
+              className="border-white/10 bg-[#0b0e14] text-white"
+            />
+          </div>
+          <div className="grid gap-1.5">
+            <Label className="text-slate-300">Libellé EN</Label>
+            <Input
+              value={labelEn}
+              onChange={(e) => setLabelEn(e.target.value)}
+              className="border-white/10 bg-[#0b0e14] text-white"
+            />
+          </div>
+          <div className="grid gap-1.5">
+            <Label className="text-slate-300">Libellé AR</Label>
+            <Input
+              value={labelAr}
+              onChange={(e) => setLabelAr(e.target.value)}
+              className="border-white/10 bg-[#0b0e14] text-white"
+            />
+          </div>
+          <div className="sm:col-span-2 lg:col-span-4">
+            <Button type="submit" className="bg-[#E4A098] font-semibold text-[#0b0e14] hover:bg-[#f0c4bd]">
+              <Plus className="mr-2 h-4 w-4" />
+              {lang === "en" ? "Add category" : lang === "ar" ? "إضافة قسم" : "Ajouter le rayon"}
+            </Button>
+          </div>
+        </form>
+      </div>
+
+      <div className="spectro-admin-card overflow-hidden">
+        <div className="border-b border-white/[0.06] bg-black/20 px-4 py-3">
+          <h3 className="spectro-admin-title">Rayons personnalisés</h3>
+        </div>
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b border-white/[0.06] text-left text-slate-500">
+              <th className="p-3">Slug</th>
+              <th className="p-3">FR</th>
+              <th className="p-3">EN</th>
+              <th className="p-3">AR</th>
+              <th className="p-3 text-right"> </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.slug} className="border-b border-white/[0.04]">
+                <td className="p-3 font-mono text-[#E4A098]">{r.slug}</td>
+                <td className="p-3 text-slate-300">{r.labelFr}</td>
+                <td className="p-3 text-slate-300">{r.labelEn}</td>
+                <td className="p-3 text-slate-300">{r.labelAr}</td>
+                <td className="p-3 text-right">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="border-red-500/40 text-red-300 hover:bg-red-500/10"
+                    onClick={() => {
+                      if (!confirm(`Supprimer le rayon « ${r.slug} » ?`)) return;
+                      deleteCustomShopCategory(r.slug);
+                      toast.success(lang === "en" ? "Deleted." : "Supprimé.");
+                      setRows(getCustomShopCategories());
+                      onChanged();
+                    }}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {rows.length === 0 && <p className="p-6 text-center text-sm text-slate-500">Aucun rayon personnalisé.</p>}
+      </div>
+    </div>
+  );
+}
+
 function OpticSection({ optics, onChanged }: { optics: OpticProduct[]; onChanged: () => void }) {
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<OpticProduct | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const [shopSlugs, setShopSlugs] = useState(() => listAllShopCategorySlugs());
   const [form, setForm] = useState({
     name: "",
     brand: "",
     sku: "",
     category: "other" as OpticProduct["category"],
+    shopCategorySlug: "eyeglasses",
+    hidePrice: false,
     price: "",
     stock: "",
     image: "",
@@ -489,6 +770,24 @@ function OpticSection({ optics, onChanged }: { optics: OpticProduct[]; onChanged
   const [photoError, setPhotoError] = useState("");
   const [generatedUrls, setGeneratedUrls] = useState<{ squareUrl: string; portraitUrl: string } | null>(null);
   const [selectedVariant, setSelectedVariant] = useState<ProductImageVariant | null>(null);
+
+  useEffect(() => {
+    const r = () => setShopSlugs(listAllShopCategorySlugs());
+    window.addEventListener("spectro-admin-storage", r);
+    return () => window.removeEventListener("spectro-admin-storage", r);
+  }, []);
+
+  const shopSlugLabel = (slug: string) => {
+    const built: Record<string, string> = {
+      eyeglasses: "Lunettes",
+      sunglasses: "Solaires",
+      lenses: "Lentilles",
+      accessories: "Accessoires",
+    };
+    if (built[slug]) return `${built[slug]} (${slug})`;
+    const c = getCustomShopCategories().find((x) => x.slug === slug);
+    return c ? `${c.labelFr} (${slug})` : slug;
+  };
 
   const clearPhotoPreview = () => {
     if (photoData.startsWith("blob:")) URL.revokeObjectURL(photoData);
@@ -502,7 +801,17 @@ function OpticSection({ optics, onChanged }: { optics: OpticProduct[]; onChanged
     setGeneratedUrls(null);
     setSelectedVariant(null);
     setIsPhotoProcessing(false);
-    setForm({ name: "", brand: "", sku: "", category: "other", price: "", stock: "", image: "" });
+    setForm({
+      name: "",
+      brand: "",
+      sku: "",
+      category: "other",
+      shopCategorySlug: "eyeglasses",
+      hidePrice: false,
+      price: "",
+      stock: "",
+      image: "",
+    });
     if (fileRef.current) fileRef.current.value = "";
   };
 
@@ -518,6 +827,8 @@ function OpticSection({ optics, onChanged }: { optics: OpticProduct[]; onChanged
       brand: p.brand,
       sku: p.sku,
       category: p.category,
+      shopCategorySlug: effectiveShopCategorySlug(p),
+      hidePrice: Boolean(p.hidePrice),
       price: String(p.price),
       stock: String(p.stock),
       image: p.image.startsWith("data:") ? "" : p.image,
@@ -564,6 +875,8 @@ function OpticSection({ optics, onChanged }: { optics: OpticProduct[]; onChanged
         brand: form.brand.trim(),
         sku: form.sku.trim(),
         category: form.category,
+        shopCategorySlug: form.shopCategorySlug,
+        hidePrice: form.hidePrice,
         price,
         stock,
         image: img,
@@ -575,6 +888,8 @@ function OpticSection({ optics, onChanged }: { optics: OpticProduct[]; onChanged
         brand: form.brand.trim(),
         sku: form.sku.trim(),
         category: form.category,
+        shopCategorySlug: form.shopCategorySlug,
+        hidePrice: form.hidePrice,
         price,
         stock,
         image: img,
@@ -606,7 +921,7 @@ function OpticSection({ optics, onChanged }: { optics: OpticProduct[]; onChanged
         </div>
         <Button
           type="button"
-          className="gap-2 bg-[#00e5ff] font-semibold text-[#0b0e14] shadow-[0_0_20px_rgba(0,229,255,0.25)] hover:bg-[#33ebff]"
+          className="gap-2 bg-[#E4A098] font-semibold text-[#0b0e14] shadow-[0_0_20px_rgba(228,160,152,0.25)] hover:bg-[#f0c4bd]"
           onClick={openNew}
         >
           <Plus className="h-4 w-4" />
@@ -638,7 +953,7 @@ function OpticSection({ optics, onChanged }: { optics: OpticProduct[]; onChanged
                   value={form.brand}
                   onChange={(e) => setForm((f) => ({ ...f, brand: e.target.value }))}
                   required
-                  className="border-white/10 bg-[#0b0e14] text-white placeholder:text-slate-500 focus-visible:border-[#00e5ff]/40 focus-visible:ring-[#00e5ff] focus-visible:ring-offset-0 focus-visible:ring-offset-[#12151c]"
+                  className="border-white/10 bg-[#0b0e14] text-white placeholder:text-slate-500 focus-visible:border-[#E4A098]/40 focus-visible:ring-[#E4A098] focus-visible:ring-offset-0 focus-visible:ring-offset-[#12151c]"
                 />
               </div>
               <div className="grid gap-1.5">
@@ -647,7 +962,7 @@ function OpticSection({ optics, onChanged }: { optics: OpticProduct[]; onChanged
                   value={form.name}
                   onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
                   required
-                  className="border-white/10 bg-[#0b0e14] text-white placeholder:text-slate-500 focus-visible:border-[#00e5ff]/40 focus-visible:ring-[#00e5ff] focus-visible:ring-offset-0 focus-visible:ring-offset-[#12151c]"
+                  className="border-white/10 bg-[#0b0e14] text-white placeholder:text-slate-500 focus-visible:border-[#E4A098]/40 focus-visible:ring-[#E4A098] focus-visible:ring-offset-0 focus-visible:ring-offset-[#12151c]"
                 />
               </div>
               <div className="grid gap-1.5">
@@ -656,13 +971,13 @@ function OpticSection({ optics, onChanged }: { optics: OpticProduct[]; onChanged
                   value={form.sku}
                   onChange={(e) => setForm((f) => ({ ...f, sku: e.target.value }))}
                   required
-                  className="border-white/10 bg-[#0b0e14] text-white placeholder:text-slate-500 focus-visible:border-[#00e5ff]/40 focus-visible:ring-[#00e5ff] focus-visible:ring-offset-0 focus-visible:ring-offset-[#12151c]"
+                  className="border-white/10 bg-[#0b0e14] text-white placeholder:text-slate-500 focus-visible:border-[#E4A098]/40 focus-visible:ring-[#E4A098] focus-visible:ring-offset-0 focus-visible:ring-offset-[#12151c]"
                 />
               </div>
               <div className="grid gap-1.5">
                 <Label className="text-slate-300">Catégorie</Label>
                 <Select value={form.category} onValueChange={(v) => setForm((f) => ({ ...f, category: v as OpticProduct["category"] }))}>
-                  <SelectTrigger className="border-white/10 bg-[#0b0e14] text-white focus:ring-[#00e5ff] focus:ring-offset-0 focus:ring-offset-[#12151c] [&>span]:text-white">
+                  <SelectTrigger className="border-white/10 bg-[#0b0e14] text-white focus:ring-[#E4A098] focus:ring-offset-0 focus:ring-offset-[#12151c] [&>span]:text-white">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent className="border-white/10 bg-[#1a1f2a] text-white">
@@ -674,6 +989,34 @@ function OpticSection({ optics, onChanged }: { optics: OpticProduct[]; onChanged
                   </SelectContent>
                 </Select>
               </div>
+              <div className="grid gap-1.5">
+                <Label className="text-slate-300">Rayon boutique (URL /shop/…)</Label>
+                <Select
+                  value={form.shopCategorySlug}
+                  onValueChange={(v) => setForm((f) => ({ ...f, shopCategorySlug: v }))}
+                >
+                  <SelectTrigger className="border-white/10 bg-[#0b0e14] text-white focus:ring-[#E4A098] focus:ring-offset-0 focus:ring-offset-[#12151c] [&>span]:text-white">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent className="border-white/10 bg-[#1a1f2a] text-white">
+                    {shopSlugs.map((s) => (
+                      <SelectItem key={s} value={s} className="focus:bg-white/10 focus:text-white">
+                        {shopSlugLabel(s)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="flex items-center justify-between rounded-lg border border-white/10 bg-[#0b0e14] px-3 py-2">
+                <div>
+                  <Label className="text-slate-200">Masquer le prix sur le site</Label>
+                  <p className="text-xs text-slate-500">La fiche et la grille n’affichent plus le montant (panier inchangé).</p>
+                </div>
+                <Switch
+                  checked={form.hidePrice}
+                  onCheckedChange={(v) => setForm((f) => ({ ...f, hidePrice: v }))}
+                />
+              </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="grid gap-1.5">
                   <Label className="text-slate-300">Prix (TND)</Label>
@@ -684,7 +1027,7 @@ function OpticSection({ optics, onChanged }: { optics: OpticProduct[]; onChanged
                     value={form.price}
                     onChange={(e) => setForm((f) => ({ ...f, price: e.target.value }))}
                     required
-                    className="border-white/10 bg-[#0b0e14] text-white placeholder:text-slate-500 focus-visible:border-[#00e5ff]/40 focus-visible:ring-[#00e5ff] focus-visible:ring-offset-0 focus-visible:ring-offset-[#12151c]"
+                    className="border-white/10 bg-[#0b0e14] text-white placeholder:text-slate-500 focus-visible:border-[#E4A098]/40 focus-visible:ring-[#E4A098] focus-visible:ring-offset-0 focus-visible:ring-offset-[#12151c]"
                   />
                 </div>
                 <div className="grid gap-1.5">
@@ -695,7 +1038,7 @@ function OpticSection({ optics, onChanged }: { optics: OpticProduct[]; onChanged
                     value={form.stock}
                     onChange={(e) => setForm((f) => ({ ...f, stock: e.target.value }))}
                     required
-                    className="border-white/10 bg-[#0b0e14] text-white placeholder:text-slate-500 focus-visible:border-[#00e5ff]/40 focus-visible:ring-[#00e5ff] focus-visible:ring-offset-0 focus-visible:ring-offset-[#12151c]"
+                    className="border-white/10 bg-[#0b0e14] text-white placeholder:text-slate-500 focus-visible:border-[#E4A098]/40 focus-visible:ring-[#E4A098] focus-visible:ring-offset-0 focus-visible:ring-offset-[#12151c]"
                   />
                 </div>
               </div>
@@ -751,7 +1094,7 @@ function OpticSection({ optics, onChanged }: { optics: OpticProduct[]; onChanged
                     }
                   }}
                   disabled={isPhotoProcessing}
-                  className="border-white/10 bg-[#0b0e14] text-white placeholder:text-slate-500 focus-visible:border-[#00e5ff]/40 focus-visible:ring-[#00e5ff] focus-visible:ring-offset-0 focus-visible:ring-offset-[#12151c] disabled:opacity-50"
+                  className="border-white/10 bg-[#0b0e14] text-white placeholder:text-slate-500 focus-visible:border-[#E4A098]/40 focus-visible:ring-[#E4A098] focus-visible:ring-offset-0 focus-visible:ring-offset-[#12151c] disabled:opacity-50"
                 />
                 {generatedUrls && (
                   <div className="mt-2 grid gap-2 sm:grid-cols-2">
@@ -803,7 +1146,7 @@ function OpticSection({ optics, onChanged }: { optics: OpticProduct[]; onChanged
               </Button>
               <Button
                 type="submit"
-                className="bg-[#00e5ff] font-semibold text-[#0b0e14] shadow-[0_0_20px_rgba(0,229,255,0.2)] hover:bg-[#33ebff]"
+                className="bg-[#E4A098] font-semibold text-[#0b0e14] shadow-[0_0_20px_rgba(228,160,152,0.2)] hover:bg-[#f0c4bd]"
               >
                 {editing ? "Enregistrer" : "Ajouter"}
               </Button>
@@ -819,6 +1162,7 @@ function OpticSection({ optics, onChanged }: { optics: OpticProduct[]; onChanged
               <tr className="border-b border-white/[0.06] bg-black/20">
                 <th className="p-4 text-left font-medium text-slate-500">Produit</th>
                 <th className="p-4 text-left font-medium text-slate-500">Catégorie</th>
+                <th className="p-4 text-left font-medium text-slate-500">Rayon</th>
                 <th className="p-4 text-left font-medium text-slate-500">Prix</th>
                 <th className="p-4 text-left font-medium text-slate-500">Stock</th>
                 <th className="p-4 text-right font-medium text-slate-500">Actions</th>
@@ -838,7 +1182,10 @@ function OpticSection({ optics, onChanged }: { optics: OpticProduct[]; onChanged
                     </div>
                   </td>
                   <td className="p-4 text-slate-400">{CATEGORY_LABELS[p.category]}</td>
-                  <td className="p-4 font-semibold tabular-nums text-[#00e5ff]">{formatTND(p.price)}</td>
+                  <td className="p-4 font-mono text-xs text-slate-400">{effectiveShopCategorySlug(p)}</td>
+                  <td className="p-4 font-semibold tabular-nums text-[#E4A098]">
+                    {p.hidePrice ? <span className="text-slate-500">Masqué</span> : formatTND(p.price)}
+                  </td>
                   <td className="p-4">{p.stock}</td>
                   <td className="p-4 text-right">
                     <button type="button" className="rounded-lg p-2 hover:bg-muted" onClick={() => openEdit(p)} title="Modifier">
@@ -889,14 +1236,7 @@ function BookingsSection({
   }, [bookings, filter]);
 
   const exportLabels = {
-    template: lang === "fr" ? "Modèle Excel" : lang === "ar" ? "نموذج Excel" : "Excel template",
     exportAll: lang === "fr" ? "Exporter tout" : lang === "ar" ? "تصدير الكل" : "Export all",
-    templateOk:
-      lang === "fr"
-        ? "Modèle Excel téléchargé"
-        : lang === "ar"
-          ? "تم تنزيل نموذج Excel"
-          : "Excel template downloaded",
     exportOk:
       lang === "fr"
         ? "Export Excel généré"
@@ -921,19 +1261,6 @@ function BookingsSection({
             size="sm"
             className="border-white/10 bg-[#0b1118] text-slate-100 hover:bg-[#0d1520] hover:text-white"
             onClick={() => {
-              downloadBookingTemplateExcel(lang);
-              toast.success(exportLabels.templateOk);
-            }}
-          >
-            <FileSpreadsheet className="mr-1.5 h-4 w-4" />
-            {exportLabels.template}
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="border-white/10 bg-[#0b1118] text-slate-100 hover:bg-[#0d1520] hover:text-white"
-            onClick={() => {
               downloadBookingsExportExcel(bookings, lang);
               toast.success(exportLabels.exportOk);
             }}
@@ -949,7 +1276,7 @@ function BookingsSection({
               className={cn(
                 "rounded-lg px-3 py-1.5 text-xs font-medium capitalize",
                 filter === s
-                  ? "bg-[#00e5ff] font-medium text-[#0b0e14]"
+                  ? "bg-[#E4A098] font-medium text-[#0b0e14]"
                   : "bg-white/[0.06] text-slate-400 hover:text-white",
               )}
             >
@@ -966,7 +1293,7 @@ function BookingsSection({
             <div key={b.id} className="rounded-xl border border-white/[0.06] bg-[#0f1219] p-5">
               <div className="mb-4 flex flex-col gap-3 border-b border-white/[0.06] pb-4 sm:flex-row sm:items-start sm:justify-between">
                 <div>
-                  <p className="font-mono text-sm font-semibold text-[#00e5ff]">{b.id}</p>
+                  <p className="font-mono text-sm font-semibold text-[#E4A098]">{b.id}</p>
                   <p className="mt-1 text-xs text-slate-400">
                     Reçu le {formatReceivedAt(b.createdAt)} · Total{" "}
                     <span className="font-semibold text-foreground">{formatTND(b.total)}</span>
@@ -1056,10 +1383,12 @@ function BookingsSection({
 function CustomersSection({
   derived,
   manual,
+  bookings,
   onChanged,
 }: {
   derived: ReturnType<typeof import("@/lib/spectroAdminStorage").deriveCustomersFromBookings>;
   manual: import("@/lib/spectroAdminStorage").ManualCustomer[];
+  bookings: CheckoutBooking[];
   onChanged: () => void;
 }) {
   const [q, setQ] = useState("");
@@ -1068,10 +1397,16 @@ function CustomersSection({
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
+  const [profileTarget, setProfileTarget] = useState<
+    | { kind: "manual"; manualId: string }
+    | { kind: "derived"; derivedKey: string }
+    | null
+  >(null);
 
   const rows = useMemo(() => {
     const fromCheckout = derived.map((c) => ({
       id: `ck-${c.key}`,
+      derivedKey: c.key,
       name: c.name,
       email: c.email || "—",
       phone: c.phone,
@@ -1084,6 +1419,7 @@ function CustomersSection({
     }));
     const fromManual = manual.map((m) => ({
       id: m.id,
+      derivedKey: undefined as string | undefined,
       name: m.name,
       email: m.email,
       phone: m.phone,
@@ -1106,6 +1442,14 @@ function CustomersSection({
       );
     });
   }, [derived, manual, q]);
+
+  const profile = useMemo<CustomerProfile | null>(() => {
+    if (!profileTarget) return null;
+    if (profileTarget.kind === "manual") {
+      return getCustomerProfileForManual(profileTarget.manualId, bookings);
+    }
+    return getCustomerProfileForDerivedKey(profileTarget.derivedKey, bookings);
+  }, [profileTarget, bookings]);
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -1141,7 +1485,7 @@ function CustomersSection({
             </div>
             <Button
               type="button"
-              className="gap-2 bg-[#00e5ff] font-semibold text-[#0b0e14] shadow-[0_0_20px_rgba(0,229,255,0.25)] hover:bg-[#33ebff]"
+              className="gap-2 bg-[#E4A098] font-semibold text-[#0b0e14] shadow-[0_0_20px_rgba(228,160,152,0.25)] hover:bg-[#f0c4bd]"
               onClick={() => setOpen(true)}
             >
               <Plus className="h-4 w-4" />
@@ -1166,7 +1510,7 @@ function CustomersSection({
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     required
-                    className="border-white/10 bg-[#0b0e14] text-white placeholder:text-slate-500 focus-visible:border-[#00e5ff]/40 focus-visible:ring-[#00e5ff] focus-visible:ring-offset-0 focus-visible:ring-offset-[#12151c]"
+                    className="border-white/10 bg-[#0b0e14] text-white placeholder:text-slate-500 focus-visible:border-[#E4A098]/40 focus-visible:ring-[#E4A098] focus-visible:ring-offset-0 focus-visible:ring-offset-[#12151c]"
                   />
                 </div>
                 <div className="grid gap-1.5">
@@ -1176,7 +1520,7 @@ function CustomersSection({
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     required
-                    className="border-white/10 bg-[#0b0e14] text-white placeholder:text-slate-500 focus-visible:border-[#00e5ff]/40 focus-visible:ring-[#00e5ff] focus-visible:ring-offset-0 focus-visible:ring-offset-[#12151c]"
+                    className="border-white/10 bg-[#0b0e14] text-white placeholder:text-slate-500 focus-visible:border-[#E4A098]/40 focus-visible:ring-[#E4A098] focus-visible:ring-offset-0 focus-visible:ring-offset-[#12151c]"
                   />
                 </div>
                 <div className="grid gap-1.5">
@@ -1185,7 +1529,7 @@ function CustomersSection({
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     required
-                    className="border-white/10 bg-[#0b0e14] text-white placeholder:text-slate-500 focus-visible:border-[#00e5ff]/40 focus-visible:ring-[#00e5ff] focus-visible:ring-offset-0 focus-visible:ring-offset-[#12151c]"
+                    className="border-white/10 bg-[#0b0e14] text-white placeholder:text-slate-500 focus-visible:border-[#E4A098]/40 focus-visible:ring-[#E4A098] focus-visible:ring-offset-0 focus-visible:ring-offset-[#12151c]"
                   />
                 </div>
                 <div className="grid gap-1.5">
@@ -1193,7 +1537,7 @@ function CustomersSection({
                   <Input
                     value={address}
                     onChange={(e) => setAddress(e.target.value)}
-                    className="border-white/10 bg-[#0b0e14] text-white placeholder:text-slate-500 focus-visible:border-[#00e5ff]/40 focus-visible:ring-[#00e5ff] focus-visible:ring-offset-0 focus-visible:ring-offset-[#12151c]"
+                    className="border-white/10 bg-[#0b0e14] text-white placeholder:text-slate-500 focus-visible:border-[#E4A098]/40 focus-visible:ring-[#E4A098] focus-visible:ring-offset-0 focus-visible:ring-offset-[#12151c]"
                   />
                 </div>
               </div>
@@ -1208,7 +1552,7 @@ function CustomersSection({
                 </Button>
                 <Button
                   type="submit"
-                  className="bg-[#00e5ff] font-semibold text-[#0b0e14] shadow-[0_0_20px_rgba(0,229,255,0.2)] hover:bg-[#33ebff]"
+                  className="bg-[#E4A098] font-semibold text-[#0b0e14] shadow-[0_0_20px_rgba(228,160,152,0.2)] hover:bg-[#f0c4bd]"
                 >
                   Enregistrer
                 </Button>
@@ -1230,41 +1574,532 @@ function CustomersSection({
               </tr>
             </thead>
             <tbody>
-              {rows.map((r) => (
-                <tr key={r.id} className="border-b border-white/[0.04] hover:bg-white/[0.03]">
-                  <td className="p-4">
-                    <p className="font-semibold text-white">{r.name}</p>
-                    <p className="text-xs text-slate-500">{r.email}</p>
-                    {r.phone ? <p className="text-xs text-slate-500">{r.phone}</p> : null}
-                  </td>
-                  <td className="max-w-[200px] p-4 text-xs text-slate-400">{r.address}</td>
-                  <td className="p-4 capitalize text-slate-400">{r.source}</td>
-                  <td className="p-4 text-slate-300">{r.bookings}</td>
-                  <td className="whitespace-nowrap p-4 text-slate-500">{r.joined}</td>
-                  <td className="p-4 text-right">
-                    {r.isManual && r.manualId ? (
+              {rows.map((r) => {
+                const openProfile = () => {
+                  if (r.isManual && r.manualId) {
+                    setProfileTarget({ kind: "manual", manualId: r.manualId });
+                  } else if (r.derivedKey) {
+                    setProfileTarget({ kind: "derived", derivedKey: r.derivedKey });
+                  }
+                };
+                return (
+                  <tr
+                    key={r.id}
+                    className="border-b border-white/[0.04] hover:bg-white/[0.03]"
+                  >
+                    <td className="p-4">
                       <button
                         type="button"
-                        className="text-destructive hover:underline"
-                        onClick={() => {
-                          deleteManualCustomer(r.manualId!);
-                          toast.success("Client supprimé");
-                          onChanged();
-                        }}
+                        onClick={openProfile}
+                        className="text-left transition hover:text-[#E4A098]"
                       >
-                        <Trash2 className="inline h-4 w-4" />
+                        <p className="font-semibold text-white">{r.name}</p>
+                        <p className="text-xs text-slate-500">{r.email}</p>
+                        {r.phone ? (
+                          <p className="text-xs text-slate-500">{r.phone}</p>
+                        ) : null}
                       </button>
-                    ) : (
-                      "—"
-                    )}
-                  </td>
-                </tr>
-              ))}
+                    </td>
+                    <td className="max-w-[200px] p-4 text-xs text-slate-400">{r.address}</td>
+                    <td className="p-4 capitalize text-slate-400">{r.source}</td>
+                    <td className="p-4 text-slate-300">{r.bookings}</td>
+                    <td className="whitespace-nowrap p-4 text-slate-500">{r.joined}</td>
+                    <td className="p-4 text-right">
+                      <div className="inline-flex items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          onClick={openProfile}
+                          className="inline-flex items-center gap-1.5 rounded-md border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-xs font-medium text-slate-200 transition hover:border-[#E4A098]/40 hover:bg-[#E4A098]/10 hover:text-white"
+                          title="Ouvrir le profil"
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                          Profil
+                        </button>
+                        {r.isManual && r.manualId ? (
+                          <button
+                            type="button"
+                            className="rounded-md border border-transparent p-1.5 text-destructive transition hover:border-destructive/40 hover:bg-destructive/10"
+                            onClick={() => {
+                              deleteManualCustomer(r.manualId!);
+                              toast.success("Client supprimé");
+                              onChanged();
+                            }}
+                            title="Supprimer"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        ) : null}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
       </div>
+
+      <ClientProfileDialog
+        profile={profile}
+        open={!!profileTarget}
+        onOpenChange={(o) => {
+          if (!o) setProfileTarget(null);
+        }}
+        onChanged={onChanged}
+      />
     </div>
+  );
+}
+
+function ClientProfileDialog({
+  profile,
+  open,
+  onOpenChange,
+  onChanged,
+}: {
+  profile: CustomerProfile | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onChanged: () => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [form, setForm] = useState({
+    name: "",
+    email: "",
+    phone: "",
+    address: "",
+    notes: "",
+  });
+
+  useEffect(() => {
+    if (profile) {
+      setForm({
+        name: profile.name,
+        email: profile.email,
+        phone: profile.phone,
+        address: profile.address,
+        notes: profile.notes,
+      });
+      setEditing(false);
+    }
+  }, [profile]);
+
+  const initials = (profile?.name || "?")
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() ?? "")
+    .join("") || "?";
+
+  const canEdit = profile?.source === "manual" && !!profile.manualId;
+
+  const handleSave = () => {
+    if (!profile?.manualId) return;
+    if (!form.name.trim() || !form.email.trim() || !form.phone.trim()) {
+      toast.error("Nom, e-mail et téléphone sont requis");
+      return;
+    }
+    updateManualCustomer(profile.manualId, {
+      name: form.name.trim(),
+      email: form.email.trim(),
+      phone: form.phone.trim(),
+      address: form.address.trim() || undefined,
+      notes: form.notes.trim() || undefined,
+    });
+    toast.success("Profil mis à jour");
+    setEditing(false);
+    onChanged();
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="dark max-h-[92vh] overflow-y-auto border-white/10 bg-[#0f1320] p-0 text-white shadow-2xl sm:max-w-3xl [&>button]:text-slate-400 [&>button]:hover:bg-white/10 [&>button]:hover:text-white">
+        {profile ? (
+          <>
+            <div className="relative overflow-hidden border-b border-white/[0.06] bg-gradient-to-br from-[#1b1f2e] via-[#12151c] to-[#0f1320] px-6 py-7">
+              <div
+                aria-hidden
+                className="pointer-events-none absolute -top-24 -right-16 h-64 w-64 rounded-full bg-[#E4A098]/15 blur-3xl"
+              />
+              <div className="relative flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+                <div className="flex items-start gap-4">
+                  <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-[#E4A098] to-[#c87f76] text-2xl font-bold text-[#0b0e14] shadow-[0_10px_30px_-10px_rgba(228,160,152,0.6)]">
+                    {initials}
+                  </div>
+                  <div className="space-y-1.5">
+                    <DialogHeader className="space-y-1 p-0 text-left">
+                      <DialogTitle className="text-2xl font-semibold tracking-tight text-white">
+                        {profile.name}
+                      </DialogTitle>
+                      <DialogDescription className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
+                        <span
+                          className={cn(
+                            "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-medium uppercase tracking-wider",
+                            profile.source === "manual"
+                              ? "bg-[#E4A098]/15 text-[#f0c4bd] ring-1 ring-[#E4A098]/30"
+                              : "bg-emerald-400/10 text-emerald-300 ring-1 ring-emerald-400/20",
+                          )}
+                        >
+                          {profile.source === "manual" ? (
+                            <UserIcon className="h-3 w-3" />
+                          ) : (
+                            <ShoppingBag className="h-3 w-3" />
+                          )}
+                          {profile.source === "manual" ? "Client manuel" : "Client commande"}
+                        </span>
+                        <span>•</span>
+                        <span>Inscrit le {profile.joined}</span>
+                      </DialogDescription>
+                    </DialogHeader>
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-1 text-xs text-slate-400">
+                      {profile.email ? (
+                        <span className="inline-flex items-center gap-1.5">
+                          <Mail className="h-3.5 w-3.5 text-slate-500" />
+                          {profile.email}
+                        </span>
+                      ) : null}
+                      {profile.phone ? (
+                        <span className="inline-flex items-center gap-1.5">
+                          <Phone className="h-3.5 w-3.5 text-slate-500" />
+                          {profile.phone}
+                        </span>
+                      ) : null}
+                      {profile.address ? (
+                        <span className="inline-flex items-center gap-1.5">
+                          <MapPin className="h-3.5 w-3.5 text-slate-500" />
+                          {profile.address}
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+                </div>
+                {canEdit ? (
+                  <div className="flex shrink-0 gap-2">
+                    {editing ? (
+                      <>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setEditing(false)}
+                          className="border-white/15 bg-transparent text-slate-200 hover:bg-white/10 hover:text-white"
+                        >
+                          Annuler
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={handleSave}
+                          className="gap-1.5 bg-[#E4A098] font-semibold text-[#0b0e14] shadow-[0_0_20px_rgba(228,160,152,0.25)] hover:bg-[#f0c4bd]"
+                        >
+                          <Save className="h-3.5 w-3.5" />
+                          Enregistrer
+                        </Button>
+                      </>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setEditing(true)}
+                        className="gap-1.5 border-white/15 bg-transparent text-slate-200 hover:bg-white/10 hover:text-white"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                        Modifier
+                      </Button>
+                    )}
+                  </div>
+                ) : null}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 px-6 pt-6 sm:grid-cols-4">
+              <ProfileStatCard
+                icon={<Receipt className="h-4 w-4" />}
+                label="Commandes"
+                value={String(profile.bookingCount)}
+              />
+              <ProfileStatCard
+                icon={<DollarSign className="h-4 w-4" />}
+                label="Total dépensé"
+                value={formatTND(profile.totalSpentTND)}
+                accent
+              />
+              <ProfileStatCard
+                icon={<Activity className="h-4 w-4" />}
+                label="Terminées"
+                value={`${profile.paidBookings}`}
+                hint={`${profile.pendingBookings} en attente`}
+              />
+              <ProfileStatCard
+                icon={<CalendarCheck className="h-4 w-4" />}
+                label="Dernière commande"
+                value={profile.lastOrderAt ? formatReceivedAt(profile.lastOrderAt).split(",")[0] : "—"}
+              />
+            </div>
+
+            <div className="grid grid-cols-1 gap-5 px-6 pb-6 pt-6 lg:grid-cols-5">
+              <div className="space-y-4 lg:col-span-2">
+                <section className="rounded-xl border border-white/[0.06] bg-black/20 p-4">
+                  <h4 className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    Coordonnées
+                  </h4>
+                  {editing && canEdit ? (
+                    <div className="grid gap-3">
+                      <div className="grid gap-1.5">
+                        <Label className="text-xs text-slate-400">Nom</Label>
+                        <Input
+                          value={form.name}
+                          onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+                          className="border-white/10 bg-[#0b0e14] text-white placeholder:text-slate-500 focus-visible:border-[#E4A098]/40 focus-visible:ring-[#E4A098]"
+                        />
+                      </div>
+                      <div className="grid gap-1.5">
+                        <Label className="text-xs text-slate-400">E-mail</Label>
+                        <Input
+                          type="email"
+                          value={form.email}
+                          onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
+                          className="border-white/10 bg-[#0b0e14] text-white placeholder:text-slate-500 focus-visible:border-[#E4A098]/40 focus-visible:ring-[#E4A098]"
+                        />
+                      </div>
+                      <div className="grid gap-1.5">
+                        <Label className="text-xs text-slate-400">Téléphone</Label>
+                        <Input
+                          value={form.phone}
+                          onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
+                          className="border-white/10 bg-[#0b0e14] text-white placeholder:text-slate-500 focus-visible:border-[#E4A098]/40 focus-visible:ring-[#E4A098]"
+                        />
+                      </div>
+                      <div className="grid gap-1.5">
+                        <Label className="text-xs text-slate-400">Adresse</Label>
+                        <Input
+                          value={form.address}
+                          onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))}
+                          className="border-white/10 bg-[#0b0e14] text-white placeholder:text-slate-500 focus-visible:border-[#E4A098]/40 focus-visible:ring-[#E4A098]"
+                        />
+                      </div>
+                    </div>
+                  ) : (
+                    <ul className="space-y-2.5 text-sm">
+                      <ProfileInfoRow
+                        icon={<Mail className="h-3.5 w-3.5" />}
+                        label="E-mail"
+                        value={profile.email || "—"}
+                      />
+                      <ProfileInfoRow
+                        icon={<Phone className="h-3.5 w-3.5" />}
+                        label="Téléphone"
+                        value={profile.phone || "—"}
+                      />
+                      <ProfileInfoRow
+                        icon={<MapPin className="h-3.5 w-3.5" />}
+                        label="Adresse"
+                        value={profile.address || "—"}
+                      />
+                    </ul>
+                  )}
+                </section>
+
+                <section className="rounded-xl border border-white/[0.06] bg-black/20 p-4">
+                  <h4 className="mb-3 inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    <StickyNote className="h-3.5 w-3.5" />
+                    Notes internes
+                  </h4>
+                  {editing && canEdit ? (
+                    <Textarea
+                      value={form.notes}
+                      onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
+                      placeholder="Préférences, prescription, suivi…"
+                      rows={5}
+                      className="resize-none border-white/10 bg-[#0b0e14] text-sm text-white placeholder:text-slate-500 focus-visible:border-[#E4A098]/40 focus-visible:ring-[#E4A098]"
+                    />
+                  ) : profile.notes ? (
+                    <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-300">
+                      {profile.notes}
+                    </p>
+                  ) : (
+                    <p className="text-sm italic text-slate-500">
+                      {canEdit
+                        ? "Aucune note pour ce client. Cliquez sur Modifier pour en ajouter."
+                        : "Aucune note (clients issus de commandes)."}
+                    </p>
+                  )}
+                </section>
+              </div>
+
+              <section className="rounded-xl border border-white/[0.06] bg-black/20 p-4 lg:col-span-3">
+                <div className="mb-3 flex items-center justify-between">
+                  <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    Historique des commandes
+                  </h4>
+                  <span className="text-[11px] text-slate-500">
+                    {profile.bookingCount} {profile.bookingCount > 1 ? "entrées" : "entrée"}
+                  </span>
+                </div>
+                {profile.bookings.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-white/[0.06] bg-black/20 px-4 py-8 text-center">
+                    <ShoppingBag className="h-6 w-6 text-slate-600" />
+                    <p className="text-sm text-slate-400">Aucune commande liée pour l'instant.</p>
+                    <p className="text-xs text-slate-600">
+                      Les commandes correspondant à cet e-mail ou ce téléphone apparaîtront ici.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="overflow-hidden rounded-lg border border-white/[0.06]">
+                    <table className="w-full text-xs">
+                      <thead>
+                        <tr className="bg-black/30 text-left text-slate-500">
+                          <th className="px-3 py-2 font-medium">Réf.</th>
+                          <th className="px-3 py-2 font-medium">Date</th>
+                          <th className="px-3 py-2 font-medium">Articles</th>
+                          <th className="px-3 py-2 font-medium">Statut</th>
+                          <th className="px-3 py-2 text-right font-medium">Total</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {profile.bookings.map((b) => (
+                          <tr
+                            key={b.id}
+                            className="border-t border-white/[0.04] hover:bg-white/[0.02]"
+                          >
+                            <td className="px-3 py-2 font-mono text-[11px] text-slate-400">
+                              {b.id.slice(-6).toUpperCase()}
+                            </td>
+                            <td className="whitespace-nowrap px-3 py-2 text-slate-400">
+                              {formatReceivedAt(b.createdAt)}
+                            </td>
+                            <td className="px-3 py-2 text-slate-300">
+                              {b.items.length}
+                              <span className="ml-1 text-slate-600">
+                                ({b.items.reduce((acc, it) => acc + (it.quantity ?? 1), 0)} pcs)
+                              </span>
+                            </td>
+                            <td className="px-3 py-2">
+                              <BookingStatusPill status={b.status} />
+                            </td>
+                            <td className="whitespace-nowrap px-3 py-2 text-right font-semibold text-white">
+                              {formatTND(b.total)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </section>
+            </div>
+          </>
+        ) : (
+          <div className="px-6 py-12 text-center text-sm text-slate-400">
+            Profil introuvable.
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function ProfileStatCard({
+  icon,
+  label,
+  value,
+  hint,
+  accent,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  value: string;
+  hint?: string;
+  accent?: boolean;
+}) {
+  return (
+    <div
+      className={cn(
+        "rounded-xl border p-3.5",
+        accent
+          ? "border-[#E4A098]/25 bg-[#E4A098]/[0.06]"
+          : "border-white/[0.06] bg-black/20",
+      )}
+    >
+      <div
+        className={cn(
+          "inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-300",
+          accent ? "bg-[#E4A098]/15 text-[#f0c4bd]" : "bg-white/[0.04]",
+        )}
+      >
+        {icon}
+      </div>
+      <p className="mt-2 text-[10px] font-medium uppercase tracking-wider text-slate-500">
+        {label}
+      </p>
+      <p
+        className={cn(
+          "mt-0.5 text-lg font-semibold tracking-tight",
+          accent ? "text-[#f5d0c9]" : "text-white",
+        )}
+      >
+        {value}
+      </p>
+      {hint ? <p className="text-[10px] text-slate-500">{hint}</p> : null}
+    </div>
+  );
+}
+
+function ProfileInfoRow({
+  icon,
+  label,
+  value,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  value: string;
+}) {
+  return (
+    <li className="flex items-start gap-2.5">
+      <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-white/[0.04] text-slate-400">
+        {icon}
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-[10px] font-medium uppercase tracking-wider text-slate-500">
+          {label}
+        </p>
+        <p className="break-words text-sm text-slate-200">{value}</p>
+      </div>
+    </li>
+  );
+}
+
+const STATUS_PILL: Record<BookingStatus, { label: string; cls: string }> = {
+  pending: {
+    label: "En attente",
+    cls: "bg-amber-500/10 text-amber-300 ring-1 ring-amber-500/30",
+  },
+  confirmed: {
+    label: "Confirmée",
+    cls: "bg-sky-500/10 text-sky-300 ring-1 ring-sky-500/30",
+  },
+  completed: {
+    label: "Terminée",
+    cls: "bg-emerald-500/10 text-emerald-300 ring-1 ring-emerald-500/30",
+  },
+  cancelled: {
+    label: "Annulée",
+    cls: "bg-rose-500/10 text-rose-300 ring-1 ring-rose-500/30",
+  },
+};
+
+function BookingStatusPill({ status }: { status: BookingStatus }) {
+  const cfg = STATUS_PILL[status] ?? STATUS_PILL.pending;
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium",
+        cfg.cls,
+      )}
+    >
+      {cfg.label}
+    </span>
   );
 }
 
@@ -1303,9 +2138,9 @@ function AnalyticsSection({ bookings }: { bookings: CheckoutBooking[] }) {
                 type="monotone"
                 dataKey="revenue"
                 name="revenue"
-                stroke={ACCENT_CYAN}
+                stroke={ACCENT_BRAND}
                 strokeWidth={2.5}
-                dot={{ fill: ACCENT_CYAN, r: 4 }}
+                dot={{ fill: ACCENT_BRAND, r: 4 }}
               />
             </LineChart>
           </ResponsiveContainer>

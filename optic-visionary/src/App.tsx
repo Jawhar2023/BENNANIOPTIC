@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -8,7 +7,9 @@ import { CartProvider } from "@/contexts/CartContext";
 import { LanguageProvider } from "@/contexts/LanguageContext";
 import { WhatsAppButton } from "@/components/WhatsAppButton";
 import { ScrollToTop } from "@/components/ScrollToTop";
-import CinematicIntro from "@/components/CinematicIntro";
+import { SmoothScroll } from "@/components/SmoothScroll";
+import { CustomCursor } from "@/components/CustomCursor";
+import { ScrollProgress } from "@/components/ScrollProgress";
 import Index from "./pages/Index";
 import Shop from "./pages/Shop";
 import ShopCategory from "./pages/ShopCategory";
@@ -31,8 +32,6 @@ const routerBasename =
   import.meta.env.BASE_URL.replace(/\/$/, "") || undefined;
 
 const App = () => {
-  const [introComplete, setIntroComplete] = useState(false);
-
   return (
     <QueryClientProvider client={queryClient}>
       <CartProvider>
@@ -41,10 +40,10 @@ const App = () => {
           <Sonner />
           <BrowserRouter basename={routerBasename}>
             <LanguageProvider>
+              <SmoothScroll />
+              <ScrollProgress />
+              <CustomCursor />
               <ScrollToTop />
-              {!introComplete && (
-                <CinematicIntro onComplete={() => setIntroComplete(true)} />
-              )}
               <WhatsAppButton />
               <Routes>
                 <Route path="/" element={<Index />} />

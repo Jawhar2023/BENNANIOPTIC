@@ -1,8 +1,9 @@
-import { Eye, MapPin, Phone, Mail, Clock, Facebook, Instagram, Twitter } from "lucide-react";
+import { Eye, MapPin, Phone, Mail, Clock, Facebook, Instagram } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useTranslation } from "@/hooks/useTranslation";
+import { EMAIL, FACEBOOK_URL, INSTAGRAM_URL, PHONE_DISPLAY, PHONE_E164 } from "@/lib/siteInfo";
 
 export function Footer() {
   const { t } = useTranslation();
@@ -33,13 +34,13 @@ export function Footer() {
           <div>
             <Link to="/" className="flex items-center gap-2">
               <Eye className="w-8 h-8 text-primary" />
-              <span className="text-xl font-display font-bold tracking-wide">SPECTRO VISION +</span>
+              <span className="text-xl font-display font-bold tracking-wide">BENNANI OPTIC</span>
             </Link>
             <p className="text-primary-foreground/70 mt-4 text-sm leading-relaxed">{t("footer.brandBlurb")}</p>
 
             <div className="flex gap-4 mt-6">
               <a
-                href="https://www.facebook.com/p/Spectro-Vision--61575250482327/"
+                href={FACEBOOK_URL}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="w-10 h-10 rounded-full border border-primary-foreground/20 flex items-center justify-center hover:bg-primary-foreground/10 transition-colors"
@@ -47,16 +48,12 @@ export function Footer() {
                 <Facebook className="w-5 h-5" />
               </a>
               <a
-                href="#"
+                href={INSTAGRAM_URL}
+                target="_blank"
+                rel="noopener noreferrer"
                 className="w-10 h-10 rounded-full border border-primary-foreground/20 flex items-center justify-center hover:bg-primary-foreground/10 transition-colors"
               >
                 <Instagram className="w-5 h-5" />
-              </a>
-              <a
-                href="#"
-                className="w-10 h-10 rounded-full border border-primary-foreground/20 flex items-center justify-center hover:bg-primary-foreground/10 transition-colors"
-              >
-                <Twitter className="w-5 h-5" />
               </a>
             </div>
           </div>
@@ -103,19 +100,19 @@ export function Footer() {
               <li className="flex items-center gap-3">
                 <Phone className="w-5 h-5 text-primary flex-shrink-0" />
                 <a
-                  href="tel:+21670036771"
+                  href={`tel:+${PHONE_E164}`}
                   className="text-sm text-primary-foreground/70 hover:text-primary-foreground transition-colors"
                 >
-                  +216 70 036 771
+                  {PHONE_DISPLAY}
                 </a>
               </li>
               <li className="flex items-center gap-3">
                 <Mail className="w-5 h-5 text-primary flex-shrink-0" />
                 <a
-                  href="mailto:contact@spectrovision.tn"
+                  href={`mailto:${EMAIL}`}
                   className="text-sm text-primary-foreground/70 hover:text-primary-foreground transition-colors"
                 >
-                  contact@spectrovision.tn
+                  {EMAIL}
                 </a>
               </li>
               <li className="flex items-center gap-3">

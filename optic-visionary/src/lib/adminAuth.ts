@@ -1,9 +1,11 @@
 const ADMIN_AUTH_KEY = "spectro_admin_auth";
-const ADMIN_EMAIL = "spectrovision@admin.com";
+/** Login e-mail (any casing accepted). */
+const ADMIN_EMAIL = "bennanioptic@admin.com";
 const ADMIN_PASSWORD = "admin";
 
 export function tryAdminLogin(email: string, password: string): boolean {
-  const ok = email.trim().toLowerCase() === ADMIN_EMAIL && password === ADMIN_PASSWORD;
+  const ok =
+    email.trim().toLowerCase() === ADMIN_EMAIL.toLowerCase() && password === ADMIN_PASSWORD;
   if (ok) {
     localStorage.setItem(ADMIN_AUTH_KEY, "1");
   }

@@ -47,7 +47,7 @@ export function getProductMixForPie(bookings: CheckoutBooking[]) {
     }
   }
   /* DriveX-style donut: neon cyan + red + accents */
-  const palette = ["#00e5ff", "#ef4444", "#a855f7", "#fbbf24", "#34d399", "#818cf8"];
+  const palette = ["#E4A098", "#ef4444", "#a855f7", "#fbbf24", "#34d399", "#818cf8"];
   const entries = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
   return entries.map(([name, value], i) => ({
     name: name.length > 24 ? `${name.slice(0, 22)}…` : name,

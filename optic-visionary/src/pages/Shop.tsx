@@ -11,45 +11,54 @@ import { Link } from "react-router-dom";
 import { useCart } from "@/contexts/CartContext";
 import { useToast } from "@/hooks/use-toast";
 import { SHOP_CATALOG } from "@/data/shopCatalog";
-import { getOpticProducts, syncShopCatalogToAdminOptics, type OpticProduct } from "@/lib/spectroAdminStorage";
+import {
+  getOpticProducts,
+  syncShopCatalogToAdminOptics,
+  effectiveShopCategorySlug,
+  listAllShopCategorySlugs,
+  labelForShopCategorySlug,
+  numericIdForOptic,
+  type OpticProduct,
+  type SiteLang,
+} from "@/lib/spectroAdminStorage";
 import { useTranslation } from "@/hooks/useTranslation";
+import { useSiteLanguage } from "@/contexts/LanguageContext";
 
-type ShopCategory = "eyeglasses" | "sunglasses" | "lenses" | "accessories";
 type ShopProduct = {
   id: number;
   name: string;
   price: number;
-  category: ShopCategory;
+  category: string;
   image: string;
   isNew: boolean;
+  hidePrice: boolean;
 };
 
-function toShopCategory(c: OpticProduct["category"]): ShopCategory {
-  if (c === "sun" || c === "sport") return "sunglasses";
-  if (c === "other") return "accessories";
-  return "eyeglasses";
-}
-
 function mapAdminOpticToShop(p: OpticProduct, fallbackId: number): ShopProduct {
+  const idNum = numericIdForOptic(p, fallbackId);
   return {
-    id: Number(p.id.replace(/\D/g, "")) || fallbackId,
+    id: idNum,
     name: `${p.brand} ${p.name}`.trim(),
     price: p.price,
-    category: toShopCategory(p.category),
+    category: effectiveShopCategorySlug(p),
     image: p.image,
     isNew: false,
+    hidePrice: Boolean(p.hidePrice),
   };
 }
 
 const Shop = () => {
   const { t } = useTranslation();
+  const { lang } = useSiteLanguage();
   const [products, setProducts] = useState<ShopProduct[]>([]);
+  const [categorySlugs, setCategorySlugs] = useState<string[]>(() => listAllShopCategorySlugs());
 
   useEffect(() => {
     syncShopCatalogToAdminOptics(SHOP_CATALOG);
     const refresh = () => {
       const optics = getOpticProducts();
       setProducts(optics.map((p, idx) => mapAdminOpticToShop(p, idx + 1)));
+      setCategorySlugs(listAllShopCategorySlugs());
     };
     refresh();
     window.addEventListener("spectro-admin-storage", refresh);
@@ -67,11 +76,11 @@ const Shop = () => {
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
 
   const categories = [
-    { name: t("shop.catAll"), value: null },
-    { name: t("shop.catEyeglasses"), value: "eyeglasses" },
-    { name: t("shop.catSunglasses"), value: "sunglasses" },
-    { name: t("shop.catLenses"), value: "lenses" },
-    { name: t("shop.catAccessories"), value: "accessories" },
+    { name: t("shop.catAll"), value: null as string | null },
+    ...categorySlugs.map((slug) => ({
+      name: labelForShopCategorySlug(slug, lang as SiteLang, t),
+      value: slug,
+    })),
   ];
 
   const filteredProducts = products.filter((product) => {
@@ -184,9 +193,13 @@ const Shop = () => {
                         </CardHeader>
                         <CardContent className="p-4">
                           <CardTitle className="text-lg mb-2">{product.name}</CardTitle>
-                          <p className="text-2xl font-bold text-primary">
-                            {t("common.currency")} {product.price.toFixed(2)}
-                          </p>
+                          {product.hidePrice ? (
+                            <p className="text-lg font-semibold text-muted-foreground">{t("shop.priceOnRequest")}</p>
+                          ) : (
+                            <p className="text-2xl font-bold text-primary">
+                              {t("common.currency")} {product.price.toFixed(2)}
+                            </p>
+                          )}
                         </CardContent>
                       </Link>
                       <CardFooter className="p-4 pt-0 flex gap-2">

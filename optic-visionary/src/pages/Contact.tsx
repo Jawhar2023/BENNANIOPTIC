@@ -2,12 +2,18 @@ import { useEffect, useMemo } from "react";
 import { motion } from "framer-motion";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
-import { MapPin, Phone, Mail, Clock, MessageCircle, Facebook, ExternalLink, Calendar } from "lucide-react";
+import { MapPin, Phone, Mail, Clock, MessageCircle, Facebook, Instagram, ExternalLink, Calendar } from "lucide-react";
 import { useTranslation } from "@/hooks/useTranslation";
-
-const MAPS_URL = "https://maps.app.goo.gl/5ZmAHMW5pjwPRkqY7";
-const FACEBOOK_URL = "https://www.facebook.com/p/Spectro-Vision--61575250482327/";
-const WHATSAPP_URL = "https://wa.me/21670036771";
+import {
+  EMAIL,
+  FACEBOOK_URL,
+  INSTAGRAM_URL,
+  MAPS_URL,
+  PHONE_DISPLAY,
+  PHONE_DISPLAY_COMPACT,
+  PHONE_E164,
+  WHATSAPP_URL,
+} from "@/lib/siteInfo";
 const CALENDLY_URL = "https://calendly.com/jawharchahed49/new-meeting-1?hide_landing_page_details=1&hide_gdpr_banner=1";
 
 const Contact = () => {
@@ -18,22 +24,22 @@ const Contact = () => {
       {
         icon: Phone,
         label: t("contact.labelPhone"),
-        value: "70 036 771",
-        href: "tel:+21670036771",
+        value: PHONE_DISPLAY_COMPACT,
+        href: `tel:+${PHONE_E164}`,
         iconClass: "text-primary",
       },
       {
         icon: MessageCircle,
         label: t("contact.labelWhatsapp"),
-        value: "+216 70 036 771",
+        value: PHONE_DISPLAY,
         href: WHATSAPP_URL,
         iconClass: "text-[#25D366]",
       },
       {
         icon: Mail,
         label: t("contact.labelEmail"),
-        value: "contact@spectrovision.tn",
-        href: "mailto:contact@spectrovision.tn",
+        value: EMAIL,
+        href: `mailto:${EMAIL}`,
         iconClass: "text-primary",
       },
       {
@@ -42,6 +48,13 @@ const Contact = () => {
         value: t("contact.valueFacebook"),
         href: FACEBOOK_URL,
         iconClass: "text-[#1877F2]",
+      },
+      {
+        icon: Instagram,
+        label: t("contact.labelInstagram"),
+        value: t("contact.valueInstagram"),
+        href: INSTAGRAM_URL,
+        iconClass: "text-[#E1306C]",
       },
       {
         icon: MapPin,
@@ -150,8 +163,8 @@ const Contact = () => {
               </div>
               <p className="text-sm text-gray-600">
                 {t("contact.emergencyIntro")}{" "}
-                <a href="tel:+21670036771" className="font-semibold text-primary hover:underline">
-                  70 036 771
+                <a href={`tel:+${PHONE_E164}`} className="font-semibold text-primary hover:underline">
+                  {PHONE_DISPLAY_COMPACT}
                 </a>
               </p>
             </motion.div>

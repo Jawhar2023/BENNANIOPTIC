@@ -42,6 +42,38 @@ const products = [
     isNew: true,
     isTrending: true,
   },
+  {
+    id: 5,
+    name: "Titanium Slim",
+    price: 112.0,
+    image: product1,
+    isNew: true,
+    isTrending: true,
+  },
+  {
+    id: 6,
+    name: "Marble Round",
+    price: 82.5,
+    image: product2,
+    isNew: true,
+    isTrending: true,
+  },
+  {
+    id: 7,
+    name: "Polarized Drive",
+    price: 99.0,
+    image: product3,
+    isNew: true,
+    isTrending: true,
+  },
+  {
+    id: 8,
+    name: "Crystal Rimless",
+    price: 124.0,
+    image: product4,
+    isNew: true,
+    isTrending: true,
+  },
 ];
 
 const containerVariants = {
@@ -126,7 +158,7 @@ export function FeaturedProducts() {
           variants={containerVariants}
           initial="hidden"
           animate={isInView ? "visible" : "hidden"}
-          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6"
+          className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4"
         >
           {products.map((product, index) => (
             <motion.div

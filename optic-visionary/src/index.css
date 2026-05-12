@@ -6,7 +6,7 @@
 
 @layer base {
   :root {
-    /* Optical store brand colors - emerald green focus */
+    /* BENNANI OPTIC — brand accent #E4A098 */
     --background: 0 0% 100%;
     --foreground: 160 10% 10%;
 
@@ -16,9 +16,10 @@
     --popover: 0 0% 100%;
     --popover-foreground: 160 10% 10%;
 
-    /* Primary teal #0B879B */
-    --primary: 188 87% 33%;
+    /* Brand accent #E4A098 (hsl ~7 58% 75%) */
+    --primary: 7 58% 75%;
     --primary-foreground: 0 0% 100%;
+    --on-primary: 7 32% 14%;
 
     /* Warm secondary */
     --secondary: 35 40% 95%;
@@ -35,19 +36,19 @@
 
     --border: 160 10% 90%;
     --input: 160 10% 90%;
-    --ring: 188 87% 33%;
+    --ring: 7 58% 75%;
 
     --radius: 0.75rem;
 
     /* Custom optical store tokens */
-    --hero-dark: 188 30% 8%;
-    --hero-overlay: 188 50% 5%;
+    --hero-dark: 7 22% 9%;
+    --hero-overlay: 7 28% 6%;
     --surface-elevated: 0 0% 100%;
     --text-hero: 0 0% 100%;
-    --gradient-primary: linear-gradient(135deg, hsl(188 87% 33%), hsl(188 87% 25%));
-    --gradient-hero: linear-gradient(180deg, hsl(188 30% 5% / 0.3), hsl(188 30% 5% / 0.9));
-    --shadow-card: 0 4px 20px -4px hsl(188 30% 10% / 0.15);
-    --shadow-elevated: 0 20px 40px -10px hsl(188 30% 10% / 0.25);
+    --gradient-primary: linear-gradient(135deg, hsl(7 58% 75%), hsl(7 50% 62%));
+    --gradient-hero: linear-gradient(180deg, hsl(7 25% 5% / 0.3), hsl(7 25% 5% / 0.9));
+    --shadow-card: 0 4px 20px -4px hsl(7 25% 10% / 0.15);
+    --shadow-elevated: 0 20px 40px -10px hsl(7 25% 10% / 0.25);
 
     /* Typography */
     --font-display: 'Playfair Display', serif;
@@ -57,12 +58,12 @@
     /* Sidebar */
     --sidebar-background: 0 0% 98%;
     --sidebar-foreground: 160 10% 26%;
-    --sidebar-primary: 188 87% 33%;
+    --sidebar-primary: 7 58% 75%;
     --sidebar-primary-foreground: 0 0% 100%;
     --sidebar-accent: 160 10% 96%;
     --sidebar-accent-foreground: 160 10% 10%;
     --sidebar-border: 160 10% 91%;
-    --sidebar-ring: 188 87% 33%;
+    --sidebar-ring: 7 58% 75%;
   }
 
   .dark {
@@ -75,8 +76,9 @@
     --popover: 160 30% 8%;
     --popover-foreground: 0 0% 95%;
 
-    --primary: 188 87% 33%;
+    --primary: 7 58% 75%;
     --primary-foreground: 0 0% 100%;
+    --on-primary: 7 32% 14%;
 
     --secondary: 160 20% 15%;
     --secondary-foreground: 0 0% 95%;
@@ -92,16 +94,16 @@
 
     --border: 160 20% 18%;
     --input: 160 20% 18%;
-    --ring: 188 87% 33%;
+    --ring: 7 58% 75%;
 
     --sidebar-background: 160 30% 8%;
     --sidebar-foreground: 160 10% 85%;
-    --sidebar-primary: 188 87% 33%;
+    --sidebar-primary: 7 58% 75%;
     --sidebar-primary-foreground: 0 0% 100%;
     --sidebar-accent: 160 20% 15%;
     --sidebar-accent-foreground: 160 10% 85%;
     --sidebar-border: 160 20% 18%;
-    --sidebar-ring: 188 87% 33%;
+    --sidebar-ring: 7 58% 75%;
   }
 }
 
@@ -114,9 +116,76 @@
     scroll-behavior: smooth;
   }
 
+  /* When Lenis is active, let it own the smoothing — the CSS smooth-scroll
+     fights the JS lerp and produces stutter on anchor jumps. */
+  html.lenis-active {
+    scroll-behavior: auto;
+  }
+
   body {
     @apply bg-background text-foreground antialiased;
     font-family: var(--font-body);
+  }
+
+  /* Hide native cursor only on devices that get the custom one. */
+  html.has-custom-cursor,
+  html.has-custom-cursor body,
+  html.has-custom-cursor a,
+  html.has-custom-cursor button,
+  html.has-custom-cursor [role="button"],
+  html.has-custom-cursor input,
+  html.has-custom-cursor textarea,
+  html.has-custom-cursor select,
+  html.has-custom-cursor label {
+    cursor: none;
+  }
+
+  .custom-cursor-ring,
+  .custom-cursor-dot {
+    position: fixed;
+    top: 0;
+    left: 0;
+    pointer-events: none;
+    z-index: 2147483646;
+    will-change: transform, opacity;
+    transition: opacity 0.25s ease;
+    opacity: 1;
+  }
+
+  .custom-cursor-ring {
+    width: 38px;
+    height: 38px;
+    border: 1.5px solid rgba(15, 23, 42, 0.55);
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, 0.04);
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.4) inset;
+    transition: opacity 0.25s ease, border-color 0.3s ease, background-color 0.3s ease;
+  }
+
+  .custom-cursor-ring.cursor-ring-hover {
+    border-color: #ff2e93;
+    background: rgba(255, 46, 147, 0.08);
+    box-shadow:
+      0 0 0 1px rgba(255, 255, 255, 0.55) inset,
+      0 0 18px rgba(255, 46, 147, 0.4);
+  }
+
+  .custom-cursor-dot {
+    width: 8px;
+    height: 8px;
+    background: #ff2e93;
+    border-radius: 9999px;
+    box-shadow:
+      0 0 0 1px rgba(255, 255, 255, 0.85),
+      0 0 12px rgba(255, 46, 147, 0.55);
+    transition: opacity 0.2s ease, background-color 0.3s ease;
+  }
+
+  .custom-cursor-dot.cursor-dot-hover {
+    background: #ffffff;
+    box-shadow:
+      0 0 0 1px rgba(15, 23, 42, 0.4),
+      0 0 14px rgba(255, 46, 147, 0.75);
   }
 
   h1, h2, h3, h4, h5, h6 {
@@ -187,7 +256,7 @@
   .btn-hero {
     @apply px-8 py-4 rounded-lg font-medium text-base transition-all duration-300;
     background: hsl(var(--primary));
-    color: hsl(var(--primary-foreground));
+    color: hsl(var(--on-primary));
   }
 
   .btn-hero:hover {
@@ -232,17 +301,17 @@
   .badge-trending {
     @apply px-3 py-1 rounded-full text-xs font-medium uppercase tracking-wider;
     background: hsl(var(--primary));
-    color: hsl(var(--primary-foreground));
+    color: hsl(var(--on-primary));
   }
 
   /* Category overlay */
   .category-overlay {
     @apply absolute inset-0 flex flex-col items-center justify-end pb-12 transition-all duration-500;
-    background: linear-gradient(180deg, transparent 0%, hsl(188 30% 5% / 0.7) 100%);
+    background: linear-gradient(180deg, transparent 0%, hsl(7 25% 5% / 0.7) 100%);
   }
 
   .category-overlay:hover {
-    background: linear-gradient(180deg, transparent 0%, hsl(188 30% 5% / 0.85) 100%);
+    background: linear-gradient(180deg, transparent 0%, hsl(7 25% 5% / 0.85) 100%);
   }
 
   /* Navigation */
@@ -269,14 +338,14 @@
   }
 }
 
-/* Admin dashboard — DriveX-style dark + neon cyan (aligned with SPECTRO + mockups) */
+/* Admin dashboard — dark + brand accent */
 .spectro-admin {
   --spectro-admin-bg: #0b0e14;
   --spectro-admin-surface: #12151c;
   --spectro-admin-surface-hover: #181c27;
   --spectro-admin-border: rgba(255, 255, 255, 0.06);
-  --spectro-admin-accent: #00e5ff;
-  --spectro-admin-accent-soft: rgba(0, 229, 255, 0.12);
+  --spectro-admin-accent: #e4a098;
+  --spectro-admin-accent-soft: rgba(228, 160, 152, 0.14);
   --spectro-admin-text: #f8fafc;
   --spectro-admin-text-muted: #94a3b8;
   --spectro-admin-live: #34d399;
@@ -289,11 +358,12 @@
   --muted: 220 16% 14%;
   --muted-foreground: 215 16% 58%;
   --border: 220 14% 16%;
-  --primary: 187 100% 50%;
+  --primary: 7 58% 75%;
   --primary-foreground: 220 22% 5%;
+  --on-primary: 7 32% 14%;
   --sidebar-background: 220 20% 6%;
-  --sidebar-accent: 187 70% 14%;
-  --sidebar-accent-foreground: 187 100% 55%;
+  --sidebar-accent: 7 40% 14%;
+  --sidebar-accent-foreground: 7 58% 72%;
   --sidebar-foreground: 215 14% 62%;
   --sidebar-border: 220 14% 12%;
 }
@@ -335,9 +405,80 @@
   }
 
   .gradient-text {
-    background: linear-gradient(135deg, hsl(var(--primary)), hsl(188 87% 45%));
+    background: linear-gradient(135deg, hsl(var(--primary)), hsl(7 58% 62%));
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
     background-clip: text;
+  }
+
+  /* Luxury hero CTA: soft pink glow pulse */
+  @keyframes hero-luxury-cta-pulse {
+    0%,
+    100% {
+      box-shadow:
+        0 0 0 0 rgba(255, 46, 147, 0.28),
+        0 0 28px rgba(255, 46, 147, 0.12);
+    }
+    50% {
+      box-shadow:
+        0 0 0 1px rgba(255, 46, 147, 0.35),
+        0 0 44px rgba(255, 46, 147, 0.28);
+    }
+  }
+
+  .hero-luxury-cta-pulse {
+    animation: hero-luxury-cta-pulse 3.2s ease-in-out infinite;
+  }
+
+  @keyframes hero-luxury-grain-shift {
+    0% {
+      transform: translate(0, 0);
+    }
+    25% {
+      transform: translate(-1.5%, 1%);
+    }
+    50% {
+      transform: translate(1%, -0.5%);
+    }
+    75% {
+      transform: translate(-0.5%, -1%);
+    }
+    100% {
+      transform: translate(0, 0);
+    }
+  }
+
+  .hero-luxury-grain {
+    animation: hero-luxury-grain-shift 8s steps(4) infinite;
+  }
+}
+
+/* Admin facture: hide app when printing invoice (portal sheet is under body) */
+@media print {
+  @page {
+    size: A4;
+    margin: 10mm;
+  }
+
+  html,
+  body {
+    height: auto !important;
+    background: white !important;
+  }
+
+  body.spectro-print-invoice #root {
+    display: none !important;
+  }
+
+  body.spectro-print-invoice #spectro-invoice-print-sheet {
+    position: static !important;
+    left: auto !important;
+    top: auto !important;
+    display: block !important;
+    width: 100% !important;
+    min-height: 0 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    box-shadow: none !important;
   }
 }

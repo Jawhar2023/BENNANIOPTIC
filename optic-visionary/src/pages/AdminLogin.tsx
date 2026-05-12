@@ -42,10 +42,10 @@ export default function AdminLogin() {
     <div className="flex min-h-screen flex-col items-center justify-center bg-[#0b0e14] px-4 py-12">
       <div className="mb-8 flex flex-col items-center text-center">
         <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-xl border border-white/[0.08] bg-[#12151c] shadow-lg shadow-black/40">
-          <Lock className="h-7 w-7 text-[#00e5ff]" aria-hidden />
+          <Lock className="h-7 w-7 text-[#E4A098]" aria-hidden />
         </div>
         <h1 className="font-display text-3xl font-bold tracking-tight text-white sm:text-4xl">
-          SPECTRO VISION <span className="text-[#00e5ff]">+</span> — Admin
+          BENNANI <span className="text-[#E4A098]">OPTIC</span> — Admin
         </h1>
         <p className="mt-2 max-w-sm text-sm text-slate-400">
           Tableau de bord optique : clients, commandes et stock.
@@ -64,6 +64,7 @@ export default function AdminLogin() {
               autoComplete="username"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
+              placeholder="bennanioptic@admin.com"
               className="h-11 rounded-lg border-slate-200 bg-white text-slate-900"
               required
             />
@@ -95,7 +96,7 @@ export default function AdminLogin() {
           <Button
             type="submit"
             disabled={submitting}
-            className="h-11 w-full rounded-lg bg-[#00e5ff] text-base font-semibold text-[#0b0e14] shadow-[0_0_24px_rgba(0,229,255,0.35)] hover:bg-[#66f0ff] disabled:opacity-60"
+            className="h-11 w-full rounded-lg bg-[#E4A098] text-base font-semibold text-[#0b0e14] shadow-[0_0_24px_rgba(228,160,152,0.4)] hover:bg-[#f0c4bd] disabled:opacity-60"
           >
             {submitting ? "Connexion..." : "Se connecter"}
           </Button>
@@ -103,7 +104,7 @@ export default function AdminLogin() {
       </div>
 
       <p className="mt-8 text-center text-xs text-slate-500">
-        <Link to="/" className="text-slate-500 underline-offset-2 transition-colors hover:text-[#00e5ff] hover:underline">
+        <Link to="/" className="text-slate-500 underline-offset-2 transition-colors hover:text-[#E4A098] hover:underline">
           ← Retour au site
         </Link>
       </p>

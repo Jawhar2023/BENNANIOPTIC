@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Navbar } from "@/components/layout/Navbar";
@@ -22,6 +22,13 @@ import {
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useTranslation } from "@/hooks/useTranslation";
+import { useSiteLanguage } from "@/contexts/LanguageContext";
+import {
+  resolveStorefrontProductDetail,
+  labelForShopCategorySlug,
+  type ResolvedStorefrontProduct,
+  type SiteLang,
+} from "@/lib/spectroAdminStorage";
 import { useCart } from "@/contexts/CartContext";
 import product1 from "@/assets/product-1.jpg";
 import product2 from "@/assets/product-2.jpg";
@@ -150,6 +157,7 @@ const productDatabase: Record<number, any> = {
 
 const ProductDetails = () => {
   const { t } = useTranslation();
+  const { lang } = useSiteLanguage();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -158,8 +166,27 @@ const ProductDetails = () => {
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const [isFavorite, setIsFavorite] = useState(false);
 
-  const productId = id ? parseInt(id) : null;
-  const product = productId ? productDatabase[productId] : null;
+  const productId = id ? parseInt(id, 10) : null;
+  const [product, setProduct] = useState<ResolvedStorefrontProduct | null>(() =>
+    productId ? resolveStorefrontProductDetail(productId, productDatabase[productId] ?? null) : null,
+  );
+
+  useEffect(() => {
+    const load = () => {
+      if (!productId || Number.isNaN(productId)) {
+        setProduct(null);
+        return;
+      }
+      setProduct(resolveStorefrontProductDetail(productId, productDatabase[productId] ?? null));
+    };
+    load();
+    window.addEventListener("spectro-admin-storage", load);
+    return () => window.removeEventListener("spectro-admin-storage", load);
+  }, [productId]);
+
+  useEffect(() => {
+    setSelectedImageIndex(0);
+  }, [product?.id]);
 
   if (!product) {
     return (
@@ -217,7 +244,7 @@ const ProductDetails = () => {
               </Link>
               <span>/</span>
               <Link to={`/shop/${product.category}`} className="hover:text-foreground capitalize">
-                {product.category}
+                {labelForShopCategorySlug(product.category, lang as SiteLang, t)}
               </Link>
               <span>/</span>
               <span className="text-foreground">{product.name}</span>
@@ -285,7 +312,9 @@ const ProductDetails = () => {
                         {product.isNew && (
                           <Badge className="bg-primary">{t("shop.newBadge")}</Badge>
                         )}
-                        <Badge variant="outline">{product.category}</Badge>
+                        <Badge variant="outline">
+                          {labelForShopCategorySlug(product.category, lang as SiteLang, t)}
+                        </Badge>
                       </div>
                       <h1 className="text-4xl font-display font-bold mb-4">{product.name}</h1>
                       <div className="flex items-center gap-3 mb-4">
@@ -315,9 +344,13 @@ const ProductDetails = () => {
                       <Heart className={`w-5 h-5 ${isFavorite ? "fill-current" : ""}`} />
                     </Button>
                   </div>
-                  <p className="text-3xl font-bold text-primary mb-6">
-                    {t("common.currency")} {product.price.toFixed(2)}
-                  </p>
+                  {product.hidePrice ? (
+                    <p className="text-2xl font-semibold text-muted-foreground mb-6">{t("shop.priceOnRequest")}</p>
+                  ) : (
+                    <p className="text-3xl font-bold text-primary mb-6">
+                      {t("common.currency")} {product.price.toFixed(2)}
+                    </p>
+                  )}
                   <p className="text-muted-foreground leading-relaxed">{product.description}</p>
                 </div>
 

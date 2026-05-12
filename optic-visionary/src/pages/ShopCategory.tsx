@@ -11,11 +11,17 @@ import { ShoppingBag, Heart, Eye, Search, Grid, List } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useCart } from "@/contexts/CartContext";
 import { useToast } from "@/hooks/use-toast";
-import { SHOP_BY_CATEGORY } from "@/data/shopCatalog";
 import { useTranslation } from "@/hooks/useTranslation";
-import { getOpticProducts, type OpticProduct } from "@/lib/spectroAdminStorage";
-
-const categoryProducts = SHOP_BY_CATEGORY as Record<string, Array<{ id: number; name: string; price: number; image: string; isNew: boolean }>>;
+import { useSiteLanguage } from "@/contexts/LanguageContext";
+import {
+  getOpticProducts,
+  effectiveShopCategorySlug,
+  listAllShopCategorySlugs,
+  labelForShopCategorySlug,
+  numericIdForOptic,
+  type OpticProduct,
+  type SiteLang,
+} from "@/lib/spectroAdminStorage";
 
 const categoryTitleKeys: Record<string, "nav.eyeglasses" | "nav.sunglasses" | "nav.lenses" | "nav.accessories" | "category.menName" | "category.womenName"> = {
   eyeglasses: "nav.eyeglasses",
@@ -28,15 +34,20 @@ const categoryTitleKeys: Record<string, "nav.eyeglasses" | "nav.sunglasses" | "n
 
 const ShopCategory = () => {
   const { t } = useTranslation();
+  const { lang } = useSiteLanguage();
   const { category } = useParams<{ category: string }>();
   const { addItem } = useCart();
   const { toast } = useToast();
   const [searchQuery, setSearchQuery] = useState("");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [adminOptics, setAdminOptics] = useState<OpticProduct[]>([]);
+  const [knownSlugs, setKnownSlugs] = useState<string[]>(() => listAllShopCategorySlugs());
 
   useEffect(() => {
-    const refresh = () => setAdminOptics(getOpticProducts());
+    const refresh = () => {
+      setAdminOptics(getOpticProducts());
+      setKnownSlugs(listAllShopCategorySlugs());
+    };
     refresh();
     window.addEventListener("spectro-admin-storage", refresh);
     window.addEventListener("storage", refresh);
@@ -54,17 +65,28 @@ const ShopCategory = () => {
       return adminOptics
         .filter((p) => p.category === target)
         .map((p, idx) => ({
-          id: Number(p.id.replace(/\D/g, "")) || idx + 1,
+          id: numericIdForOptic(p, idx + 1),
           name: `${p.brand} ${p.name}`.trim(),
           price: p.price,
           image: p.image,
           isNew: false,
+          hidePrice: Boolean(p.hidePrice),
         }));
     }
-    return categoryProducts[category] ?? [];
-  }, [adminOptics, category, isGenderPage]);
+    if (!knownSlugs.includes(category)) return [];
+    return adminOptics
+      .filter((p) => effectiveShopCategorySlug(p) === category)
+      .map((p, idx) => ({
+        id: numericIdForOptic(p, idx + 1),
+        name: `${p.brand} ${p.name}`.trim(),
+        price: p.price,
+        image: p.image,
+        isNew: false,
+        hidePrice: Boolean(p.hidePrice),
+      }));
+  }, [adminOptics, category, isGenderPage, knownSlugs]);
 
-  if (!category || (!isGenderPage && !categoryProducts[category])) {
+  if (!category || (!isGenderPage && !knownSlugs.includes(category))) {
     return (
       <div className="min-h-screen">
         <Navbar forceDarkText />
@@ -80,7 +102,11 @@ const ShopCategory = () => {
   }
 
   const titleKey = categoryTitleKeys[category];
-  const categoryName = titleKey ? t(titleKey) : t("nav.shop");
+  const categoryName = isGenderPage
+    ? titleKey
+      ? t(titleKey)
+      : t("nav.shop")
+    : labelForShopCategorySlug(category, lang as SiteLang, t);
   const filteredProducts = products.filter((product) =>
     product.name.toLowerCase().includes(searchQuery.toLowerCase())
   );
@@ -178,9 +204,13 @@ const ShopCategory = () => {
                         </CardHeader>
                         <CardContent className="p-4">
                           <CardTitle className="text-lg mb-2">{product.name}</CardTitle>
-                          <p className="text-2xl font-bold text-primary">
-                            {t("common.currency")} {product.price.toFixed(2)}
-                          </p>
+                          {product.hidePrice ? (
+                            <p className="text-lg font-semibold text-muted-foreground">{t("shop.priceOnRequest")}</p>
+                          ) : (
+                            <p className="text-2xl font-bold text-primary">
+                              {t("common.currency")} {product.price.toFixed(2)}
+                            </p>
+                          )}
                         </CardContent>
                       </Link>
                       <CardFooter className="p-4 pt-0 flex gap-2">

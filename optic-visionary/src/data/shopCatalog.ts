@@ -13,6 +13,10 @@ export interface ShopCatalogProduct {
   category: ShopCategorySlug;
   image: string;
   isNew: boolean;
+  /** Synced to admin; when true, storefront hides list/detail price. */
+  hidePrice?: boolean;
+  /** Optional override for storefront `/shop/{slug}`; defaults to `category`. */
+  shopCategorySlug?: ShopCategorySlug;
 }
 
 /**

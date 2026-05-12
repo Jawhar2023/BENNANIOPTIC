@@ -3,6 +3,14 @@ import { Star, MapPin, Clock, Phone, ExternalLink, Quote } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useRef } from "react";
 import { useTranslation } from "@/hooks/useTranslation";
+import {
+  GOOGLE_REVIEW_URL,
+  MAPS_EMBED_URL,
+  MAPS_URL,
+  PHONE_DISPLAY,
+  PHONE_E164,
+  SITE_BRAND,
+} from "@/lib/siteInfo";
 
 const reviews = [
   {
@@ -166,7 +174,7 @@ export function ReviewsSection() {
               {/* Header */}
               <div className="flex items-start gap-4 mt-4">
                 <motion.div
-                  className="w-12 h-12 rounded-full bg-primary flex items-center justify-center text-primary-foreground font-semibold text-lg"
+                  className="w-12 h-12 rounded-full bg-primary flex items-center justify-center text-on-primary font-semibold text-lg"
                   whileHover={{ scale: 1.1, rotate: 10 }}
                   transition={{ type: "spring", stiffness: 300 }}
                 >
@@ -207,7 +215,7 @@ export function ReviewsSection() {
               {/* Animated Border */}
               <motion.div
                 className="absolute inset-0 rounded-2xl border-2 border-primary/0 pointer-events-none"
-                whileHover={{ borderColor: "rgba(16,185,129,0.3)" }}
+                whileHover={{ borderColor: "rgba(228,160,152,0.45)" }}
                 transition={{ duration: 0.3 }}
               />
             </motion.div>
@@ -222,25 +230,27 @@ export function ReviewsSection() {
           className="bg-card rounded-3xl overflow-hidden shadow-2xl"
         >
           <div className="grid lg:grid-cols-2">
-            {/* Map with Parallax - OpenStreetMap embed (Google Maps link refuses iframe) */}
+            {/* Live Google Maps embed centred on the BENNANI OPTIC storefront */}
             <motion.div
               style={{ y: mapY }}
               className="aspect-video lg:aspect-auto lg:h-[450px] relative overflow-hidden bg-muted"
             >
               <iframe
-                src="https://www.openstreetmap.org/export/embed.html?bbox=10.188%2C36.855%2C10.200%2C36.868&layer=mapnik&marker=36.8615%2C10.194"
+                src={MAPS_EMBED_URL}
                 width="100%"
                 height="100%"
                 style={{ border: 0 }}
                 loading="lazy"
-                title="SPECTRO VISION + Location - Ariana"
-                className="scale-110"
+                referrerPolicy="no-referrer-when-downgrade"
+                allowFullScreen
+                title={`${SITE_BRAND} — location`}
+                className="absolute inset-0 h-full w-full"
               />
               <div className="absolute bottom-3 right-3 z-10">
                 <Button
                   size="sm"
                   className="shadow-lg"
-                  onClick={() => window.open("https://maps.app.goo.gl/5ZmAHMW5pjwPRkqY7", "_blank")}
+                  onClick={() => window.open(MAPS_URL, "_blank")}
                 >
                   <ExternalLink className="w-4 h-4 mr-1" />
                   {t("reviews.openMaps")}
@@ -262,7 +272,7 @@ export function ReviewsSection() {
                 animate={isInView ? { opacity: 1, y: 0 } : {}}
                 transition={{ delay: 0.8 }}
               >
-                SPECTRO VISION +
+                {SITE_BRAND}
               </motion.h3>
               <motion.p
                 className="text-lg text-muted-foreground mt-2"
@@ -277,7 +287,7 @@ export function ReviewsSection() {
                 {[
                   { icon: MapPin, text: t("footer.address") },
                   { icon: Clock, text: t("reviews.hoursLine") },
-                  { icon: Phone, text: "+216 70 036 771", isLink: true },
+                  { icon: Phone, text: PHONE_DISPLAY, isLink: true },
                 ].map((item, i) => (
                   <motion.div
                     key={i}
@@ -294,7 +304,7 @@ export function ReviewsSection() {
                       <item.icon className="w-5 h-5 text-primary" />
                     </motion.div>
                     {item.isLink ? (
-                      <a href="tel:+21670036771" className="text-primary hover:underline">
+                      <a href={`tel:+${PHONE_E164}`} className="text-primary hover:underline">
                         {item.text}
                       </a>
                     ) : (
@@ -312,8 +322,8 @@ export function ReviewsSection() {
               >
                 <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
                   <Button
-                    className="bg-primary text-primary-foreground hover:bg-primary/90"
-                    onClick={() => window.open("https://maps.app.goo.gl/5ZmAHMW5pjwPRkqY7", "_blank")}
+                    className="bg-primary text-on-primary hover:bg-primary/90"
+                    onClick={() => window.open(MAPS_URL, "_blank")}
                   >
                     {t("reviews.directions")}
                   </Button>
@@ -322,7 +332,7 @@ export function ReviewsSection() {
                   <Button
                     variant="outline"
                     className="gap-2"
-                    onClick={() => window.open("https://maps.app.goo.gl/5ZmAHMW5pjwPRkqY7", "_blank")}
+                    onClick={() => window.open(MAPS_URL, "_blank")}
                   >
                     <ExternalLink className="w-4 h-4" />
                     {t("reviews.viewGoogle")}
@@ -422,10 +432,7 @@ export function ReviewsSection() {
                 transition={{ delay: 1.8 }}
                 className="text-muted-foreground mb-3 leading-relaxed"
               >
-                {t("reviews.ctaBody").replace(
-                  "{{brand}}",
-                  "SPECTRO VISION +",
-                )}
+                {t("reviews.ctaBody").replace("{{brand}}", SITE_BRAND)}
               </motion.p>
 
               <motion.p
@@ -467,13 +474,8 @@ export function ReviewsSection() {
               >
                 <Button
                   size="lg"
-                  className="bg-primary text-primary-foreground hover:bg-primary/90 gap-3 px-8 py-6 text-base font-semibold shadow-lg shadow-primary/25"
-                  onClick={() =>
-                    window.open(
-                      "https://search.google.com/local/writereview?placeid=ChIJ10MaYwDL4hIR3fxI9Da2to8",
-                      "_blank",
-                    )
-                  }
+                  className="bg-primary text-on-primary hover:bg-primary/90 gap-3 px-8 py-6 text-base font-semibold shadow-lg shadow-primary/25"
+                  onClick={() => window.open(GOOGLE_REVIEW_URL, "_blank")}
                 >
                   <motion.div
                     animate={{ rotate: [0, 20, -20, 0] }}

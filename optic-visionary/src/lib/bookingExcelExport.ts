@@ -92,7 +92,7 @@ export function downloadBookingTemplateExcel(lang: BookingExportLang): void {
   ws["!cols"] = headers.map(() => ({ wch: 18 }));
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, SHEET_NAMES[lang]);
-  XLSX.writeFile(wb, stampFilename(lang === "fr" ? "spectro-modele-commandes" : "spectro-bookings-template"));
+  XLSX.writeFile(wb, stampFilename(lang === "fr" ? "bennani-optic-modele-commandes" : "bennani-optic-bookings-template"));
 }
 
 /** Export all checkout bookings to a downloadable .xlsx file. */
@@ -103,5 +103,5 @@ export function downloadBookingsExportExcel(bookings: CheckoutBooking[], lang: B
   ws["!cols"] = headers.map((h, i) => ({ wch: i === 5 || i === 7 ? 36 : 14 }));
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, SHEET_NAMES[lang]);
-  XLSX.writeFile(wb, stampFilename(lang === "fr" ? "spectro-commandes" : "spectro-bookings-export"));
+  XLSX.writeFile(wb, stampFilename(lang === "fr" ? "bennani-optic-commandes" : "bennani-optic-bookings-export"));
 }

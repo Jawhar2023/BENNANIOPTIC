@@ -28,7 +28,7 @@ export function LanguageSwitcher({ onDark, className }: Props) {
           className={cn(
             "min-w-[2.25rem] rounded-full px-2.5 py-1.5 uppercase tracking-wide transition-all",
             lang === l
-              ? "bg-[#00e5ff] font-semibold text-[#0b0e14] shadow-[0_0_12px_rgba(0,229,255,0.3)]"
+              ? "bg-[#E4A098] font-semibold text-[#0b0e14] shadow-[0_0_12px_rgba(228,160,152,0.35)]"
               : onDark
                 ? "text-white/80 hover:text-white"
                 : "text-muted-foreground hover:text-foreground",

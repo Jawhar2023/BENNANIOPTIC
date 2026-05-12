@@ -5,7 +5,9 @@ import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { useCart } from "@/contexts/CartContext";
 import { useTranslation } from "@/hooks/useTranslation";
+import { useSiteLanguage } from "@/contexts/LanguageContext";
 import { LanguageSwitcher } from "@/components/layout/LanguageSwitcher";
+import { listAllShopCategorySlugs, labelForShopCategorySlug, type SiteLang } from "@/lib/spectroAdminStorage";
 
 interface NavbarProps {
   forceDarkText?: boolean;
@@ -13,11 +15,20 @@ interface NavbarProps {
 
 export function Navbar({ forceDarkText = false }: NavbarProps) {
   const { t } = useTranslation();
+  const { lang } = useSiteLanguage();
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [activeSubmenu, setActiveSubmenu] = useState<string | null>(null);
+  const [shopSlugs, setShopSlugs] = useState(() => listAllShopCategorySlugs());
   const { getTotalItems } = useCart();
   const cartItemCount = getTotalItems();
+
+  useEffect(() => {
+    const refresh = () => setShopSlugs(listAllShopCategorySlugs());
+    refresh();
+    window.addEventListener("spectro-admin-storage", refresh);
+    return () => window.removeEventListener("spectro-admin-storage", refresh);
+  }, []);
 
   const navLinks = useMemo(
     () => [
@@ -25,17 +36,15 @@ export function Navbar({ forceDarkText = false }: NavbarProps) {
       {
         name: t("nav.shop"),
         href: "/shop",
-        submenu: [
-          { name: t("nav.eyeglasses"), href: "/shop/eyeglasses" },
-          { name: t("nav.sunglasses"), href: "/shop/sunglasses" },
-          { name: t("nav.lenses"), href: "/shop/lenses" },
-          { name: t("nav.accessories"), href: "/shop/accessories" },
-        ],
+        submenu: shopSlugs.map((slug) => ({
+          name: labelForShopCategorySlug(slug, lang as SiteLang, t),
+          href: `/shop/${slug}`,
+        })),
       },
       { name: t("nav.about"), href: "/about" },
       { name: t("nav.contact"), href: "/contact" },
     ],
-    [t],
+    [t, lang, shopSlugs],
   );
 
   // Use dark text if scrolled OR if forceDarkText is set (for light background pages)
@@ -78,7 +87,7 @@ export function Navbar({ forceDarkText = false }: NavbarProps) {
                 className={`text-xl font-display font-bold tracking-wide ${useDarkText ? "text-foreground" : "text-primary-foreground"
                   }`}
               >
-                SPECTRO VISION +
+                BENNANI OPTIC
               </span>
             </div>
           </Link>
@@ -147,7 +156,7 @@ export function Navbar({ forceDarkText = false }: NavbarProps) {
               >
                 <ShoppingCart className="w-5 h-5" strokeWidth={1.75} />
                 {cartItemCount > 0 && (
-                  <span className="absolute -top-1 -right-1 w-5 h-5 bg-primary text-primary-foreground text-xs rounded-full flex items-center justify-center font-bold">
+                  <span className="absolute -top-1 -right-1 w-5 h-5 bg-primary text-on-primary text-xs rounded-full flex items-center justify-center font-bold">
                     {cartItemCount > 99 ? "99+" : cartItemCount}
                   </span>
                 )}

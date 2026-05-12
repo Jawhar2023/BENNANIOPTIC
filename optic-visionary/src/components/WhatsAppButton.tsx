@@ -2,10 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import { Facebook, X, Instagram } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 
-const FACEBOOK_URL = "https://www.facebook.com/p/Spectro-Vision--61575250482327/";
-const WHATSAPP_URL = "https://wa.me/21670036771";
-/** Replace with your store’s Instagram profile URL */
-const INSTAGRAM_URL = "https://www.instagram.com/";
+import { FACEBOOK_URL, INSTAGRAM_URL, WHATSAPP_URL } from "@/lib/siteInfo";
 
 const fabBase =
   "flex h-14 w-14 shrink-0 items-center justify-center rounded-full text-white shadow-lg transition-transform focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent";

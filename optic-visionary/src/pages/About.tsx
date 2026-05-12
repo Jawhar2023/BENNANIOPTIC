@@ -3,8 +3,9 @@ import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Eye, Award, Users, Heart, MapPin, Clock, Phone, Mail } from "lucide-react";
-import storeImage from "@/assets/sv+.jpg";
+import storeImage from "@/assets/about-store.png";
 import { useTranslation } from "@/hooks/useTranslation";
+import { EMAIL, MAPS_EMBED_URL, MAPS_URL, PHONE_DISPLAY, PHONE_E164 } from "@/lib/siteInfo";
 
 const About = () => {
   const { t } = useTranslation();
@@ -98,7 +99,7 @@ const About = () => {
                 <img
                   src={storeImage}
                   alt={t("about.storeAlt")}
-                  className="aspect-[4/3] w-full rounded-2xl object-cover shadow-xl"
+                  className="aspect-[3/4] w-full max-h-[min(640px,70vh)] rounded-2xl object-cover object-center shadow-xl md:max-h-none md:aspect-[4/5]"
                 />
               </motion.div>
             </div>
@@ -163,7 +164,7 @@ const About = () => {
                           <h3 className="font-semibold mb-1">{t("about.addressLabel")}</h3>
                           <p className="text-muted-foreground">{t("about.addressValue")}</p>
                           <a
-                            href="https://maps.app.goo.gl/5ZmAHMW5pjwPRkqY7"
+                            href={MAPS_URL}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="text-sm text-primary hover:underline inline-flex items-center gap-1 mt-1"
@@ -177,8 +178,8 @@ const About = () => {
                         <div>
                           <h3 className="font-semibold mb-1">{t("about.phoneLabel")}</h3>
                           <p className="text-muted-foreground">
-                            <a href="tel:+21670036771" className="hover:text-primary">
-                              +216 70 036 771
+                            <a href={`tel:+${PHONE_E164}`} className="hover:text-primary">
+                              {PHONE_DISPLAY}
                             </a>
                           </p>
                         </div>
@@ -188,8 +189,8 @@ const About = () => {
                         <div>
                           <h3 className="font-semibold mb-1">{t("about.emailLabel")}</h3>
                           <p className="text-muted-foreground">
-                            <a href="mailto:contact@spectrovision.tn" className="hover:text-primary">
-                              contact@spectrovision.tn
+                            <a href={`mailto:${EMAIL}`} className="hover:text-primary">
+                              {EMAIL}
                             </a>
                           </p>
                         </div>
@@ -208,19 +209,21 @@ const About = () => {
                     </div>
                     <div className="relative h-[280px] rounded-lg overflow-hidden bg-muted">
                       <iframe
-                        src="https://www.openstreetmap.org/export/embed.html?bbox=10.188%2C36.855%2C10.200%2C36.868&layer=mapnik&marker=36.8615%2C10.194"
+                        src={MAPS_EMBED_URL}
                         width="100%"
                         height="100%"
                         style={{ border: 0 }}
                         loading="lazy"
+                        referrerPolicy="no-referrer-when-downgrade"
+                        allowFullScreen
                         title={t("about.mapIframeTitle")}
-                        className="absolute inset-0 w-full h-full"
+                        className="absolute inset-0 h-full w-full"
                       />
                       <a
-                        href="https://maps.app.goo.gl/5ZmAHMW5pjwPRkqY7"
+                        href={MAPS_URL}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="absolute bottom-2 right-2 rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground shadow hover:bg-primary/90"
+                        className="absolute bottom-2 right-2 rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-on-primary shadow hover:bg-primary/90"
                       >
                         {t("about.openMaps")}
                       </a>
